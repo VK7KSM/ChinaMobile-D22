@@ -2,7 +2,7 @@
 
 [中文说明](#中文说明) | [English](#english)
 
-![中国移动“和对讲”D22 正面实拍](images/d22-front.png)
+![中国移动“和对讲”D22 官方产品图](images/d22-official-brochure.png)
 
 ## 中文说明
 
