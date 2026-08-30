@@ -81,10 +81,14 @@
 
 完整固件不直接提交到 Git 历史，而是放在本项目的 [GitHub Releases](../../releases/latest) 中。原因是 GitHub 普通 Git 对单文件有 100 MiB 限制，而完整固件压缩包约 1 GiB。
 
-下载以下两个文件：
+普通用户下载以下两个文件：
 
-1. `D22-universal-full-v2-20260830.tar.gz`
-2. `D22-universal-full-v2-20260830.tar.gz.sha256`
+1. `D22线刷工具.exe`
+2. `D22-universal-full-v2-20260830.tar.gz`
+
+启动工具后点击“选择刷机包”，只选择上述 `.tar.gz` 即可。用户不需要选择第二个校验文件；工具内置官方固件 SHA-256，会先校验整个压缩包，再按包内 `固件清单.tsv` 校验 18 个镜像。也可以只下载 EXE，再由用户明确点击“从 GitHub 下载”。工具启动时不会自动联网或搜索电脑上的固件。
+
+Release 同时提供 `.sha256` 供高级用户独立复核，但图形工具不要求选择它。
 
 在 PowerShell 中校验：
 
@@ -103,17 +107,18 @@ Get-FileHash .\D22-universal-full-v2-20260830.tar.gz -Algorithm SHA256
 
 ### 刷机方法
 
-解压完整固件，进入固件目录，先执行只读准入检查：
+普通用户直接运行独立的 `D22线刷工具.exe`，不需要预先解压 `.tar.gz`：
 
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\flash_d22_full.ps1 -PreflightOnly
-```
+![D22 线刷工具初始界面](images/d22-flash-tool.png)
 
-检查通过后，双击：
+1. 点击“选择刷机包”，只选择一个官方 `.tar.gz`；或者明确点击“从 GitHub 下载”。
+2. 等待整个压缩包和包内 18 个镜像全部校验通过。
+3. USB 只连接一台已经 root、开启 USB 调试的 D22。
+4. 依次点击“检测 D22”和“只读检查”。
+5. 可先点击“备份系统”；工具只备份 `boot/system/vendor`，不包含 `userdata`。
+6. 勾选清空数据确认后点击“开始刷机”，等待全部验证完成后再拔线。
 
-```text
-一键刷入完整固件.cmd
-```
+工具还提供“恢复备份”和“打开备份目录”。恢复严格限制为创建备份的同一台设备，恢复前会再做保险备份，恢复后同样清空 `userdata`。
 
 脚本会自动完成：
 
@@ -130,7 +135,9 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\flash_d22_full.ps1 -Pr
 
 ### 回滚和边界
 
-刷机脚本会在固件目录的 `backups` 中创建目标机原始三分区备份。设备仍能启动并提供 root USB ADB 时，可以使用：
+图形工具会在 EXE 同目录的 `D22备份` 中保存目标机原始三分区备份。设备仍能启动并提供 root USB ADB 时，可在工具中点击“恢复备份”。恢复功能会核对完整状态、镜像哈希和匿名设备匹配值，拒绝跨设备恢复。
+
+命令行高级入口仍可使用包内脚本：
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\restore_d22_from_backup.ps1 -BackupPath .\backups\对应备份目录
