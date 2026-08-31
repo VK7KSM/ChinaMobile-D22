@@ -17,9 +17,9 @@ namespace D22FlashTool
 
     internal static class FirmwareManager
     {
-        internal const string ArchiveName = "D22-universal-full-v2-20260830.tar.gz";
-        internal const string FirmwareFolderName = "firmware_D22_universal_full_v2_20260830";
-        private const string DownloadUrl = "https://github.com/VK7KSM/ChinaMobile-D22/releases/download/v2.0.0/" + ArchiveName;
+        internal const string ArchiveName = "D22-universal-full-v3-20260831.tar.gz";
+        internal const string FirmwareFolderName = "firmware_D22_universal_full_v3_20260831";
+        private const string DownloadUrl = "https://github.com/VK7KSM/ChinaMobile-D22/releases/download/v3.0.0/" + ArchiveName;
 
         internal static async Task<FirmwareSelection> SelectArchiveAsync(
             string archivePath,
@@ -52,14 +52,14 @@ namespace D22FlashTool
                     return await ExtractAndValidateAsync(archivePath, toolRoot, existingHash, report);
                 }
                 string timestamp = DateTime.Now.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture);
-                archivePath = Path.Combine(toolRoot, "D22-universal-full-v2-20260830_" + timestamp + ".tar.gz");
+                archivePath = Path.Combine(toolRoot, "D22-universal-full-v3-20260831_" + timestamp + ".tar.gz");
                 report(0, "现有同名文件校验不匹配，将保留原文件并下载到新文件。");
             }
 
             string partialPath = archivePath + ".partial-" + Guid.NewGuid().ToString("N");
             using (WebClient client = new WebClient())
             {
-                client.Headers.Add(HttpRequestHeader.UserAgent, "D22-Flash-Tool/2.0");
+                client.Headers.Add(HttpRequestHeader.UserAgent, "D22-Flash-Tool/3.0");
                 client.DownloadProgressChanged += delegate(object sender, DownloadProgressChangedEventArgs eventArgs)
                 {
                     report(eventArgs.ProgressPercentage,
@@ -90,7 +90,7 @@ namespace D22FlashTool
             string hash,
             Action<int, string> report)
         {
-            string cacheBase = Path.Combine(toolRoot, "D22固件缓存");
+            string cacheBase = Path.Combine(toolRoot, "D22_FIRMWARE_CACHE");
             string cacheRoot = Path.Combine(cacheBase, hash.Substring(0, 16));
             string packageRoot = Path.Combine(cacheRoot, FirmwareFolderName);
             if (!PackageValidator.IsPackageRoot(packageRoot))
@@ -159,7 +159,7 @@ namespace D22FlashTool
         private static void PreserveFailedDownload(string partialPath)
         {
             if (!File.Exists(partialPath)) { return; }
-            try { File.Move(partialPath, partialPath + ".下载失败"); } catch { }
+            try { File.Move(partialPath, partialPath + ".download-failed"); } catch { }
         }
 
         private static string FormatBytes(long bytes)

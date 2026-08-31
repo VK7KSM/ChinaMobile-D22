@@ -94,7 +94,9 @@ namespace D22FlashTool
                 "flash_d22_full.ps1", "backup_d22_system.ps1", "restore_d22_from_backup.ps1",
                 "固件清单.tsv", "刷机说明.md", "D22线刷工具使用说明.md", "一键刷入完整固件.cmd",
                 Path.Combine("tools", "adb.exe"), Path.Combine("tools", "AdbWinApi.dll"),
-                Path.Combine("tools", "AdbWinUsbApi.dll")
+                Path.Combine("tools", "AdbWinUsbApi.dll"),
+                Path.Combine("rescue", "magiskboot"), Path.Combine("rescue", "testkey_recovery_key"),
+                Path.Combine("rescue", "D22_RESCUE_TEST.zip"), Path.Combine("rescue", "D22_RESCUE_UPDATE.zip")
             };
             foreach (string relative in required)
             {
@@ -104,11 +106,37 @@ namespace D22FlashTool
                 }
             }
 
+            Dictionary<string, string> rescueHashes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                { Path.Combine("rescue", "D22_RESCUE_TEST.zip"), "D14F938FACBB9607392B0688DF64D993B660AA5A8F0092294B6394EE3339B45C" },
+                { Path.Combine("rescue", "D22_RESCUE_UPDATE.zip"), "91FF025DB5BEA6FB016F8CF2477DEF0A4DDF81C02DF0E8FFACFD9B8DF3AD5AB9" },
+                { Path.Combine("rescue", "magiskboot"), "4B202EBB26D1201CC55CAFCAC0FD4B503ADA7E1B60513A7331BA4591E5C2CFBC" },
+                { Path.Combine("rescue", "testkey_recovery_key"), "CD0788004CFA998C7BBEDE4811B791187139504A01415B9D30DF5609458398DF" }
+            };
+            using (SHA256 rescueSha = SHA256.Create())
+            {
+                foreach (KeyValuePair<string, string> item in rescueHashes)
+                {
+                    string path = Path.Combine(root, item.Key);
+                    string actual;
+                    using (FileStream stream = File.OpenRead(path))
+                    {
+                        actual = BitConverter.ToString(rescueSha.ComputeHash(stream)).Replace("-", "");
+                    }
+                    if (!actual.Equals(item.Value, StringComparison.OrdinalIgnoreCase))
+                    {
+                        throw new InvalidDataException("救援文件SHA-256不匹配：" + item.Key);
+                    }
+                }
+            }
+
             string flashScript = File.ReadAllText(Path.Combine(root, "flash_d22_full.ps1"), Encoding.UTF8);
             string restoreScript = File.ReadAllText(Path.Combine(root, "restore_d22_from_backup.ps1"), Encoding.UTF8);
             if (!flashScript.Contains("Invoke-AdbOptional") || !flashScript.Contains("$exitCode") ||
                 !flashScript.Contains("Invoke-AdbOptionalAtPort") || !flashScript.Contains("5037, 5038") ||
-                !restoreScript.Contains("Invoke-AdbOptionalAtPort") || !restoreScript.Contains("5037, 5038"))
+                !flashScript.Contains("[switch]$SkipBackup") || !flashScript.Contains("D22_BACKUP_V2") ||
+                !restoreScript.Contains("Invoke-AdbOptionalAtPort") || !restoreScript.Contains("5037, 5038") ||
+                !restoreScript.Contains("backup-manifest.tsv"))
             {
                 throw new InvalidDataException("刷机或恢复脚本缺少 PowerShell 5.1 / ADB 端口漂移兼容修正");
             }

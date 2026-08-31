@@ -26,10 +26,13 @@ namespace D22FlashTool
         private readonly Button detectButton;
         private readonly Button preflightButton;
         private readonly Button backupButton;
+        private readonly Button selectBackupButton;
         private readonly Button restoreButton;
         private readonly Button flashButton;
         private readonly Button openBackupsButton;
+        private readonly CheckBox backupCheck;
         private readonly CheckBox eraseCheck;
+        private readonly Label selectedBackupValue;
         private readonly ProgressBar progress;
         private readonly TextBox log;
         private FirmwareSelection firmware;
@@ -39,12 +42,13 @@ namespace D22FlashTool
         private bool preflightPassed;
         private bool writingPartitions;
         private string currentOperation;
+        private string selectedBackupPath;
         private int lastPackageLogPercent = -10;
 
         internal MainForm()
         {
             toolRoot = AppDomain.CurrentDomain.BaseDirectory;
-            backupRoot = Path.Combine(toolRoot, "D22备份");
+            backupRoot = Path.Combine(toolRoot, "D22_BACKUPS");
             Text = "中国移动“和对讲”D22 线刷工具";
             Icon = SystemIcons.Shield;
             StartPosition = FormStartPosition.CenterScreen;
@@ -111,34 +115,65 @@ namespace D22FlashTool
             AddInfoRow(devicePanel, "版本", 38, out buildValue);
             AddInfoRow(devicePanel, "电源", 62, out powerValue);
 
-            detectButton = CreateButton("检测 D22", SystemIcons.Information.ToBitmap(), 20, 348, 116);
+            detectButton = CreateButton("检测 D22", SystemIcons.Information.ToBitmap(), 20, 348, 104);
             detectButton.Click += async delegate { await DetectAsync(); };
             Controls.Add(detectButton);
-            preflightButton = CreateButton("只读检查", SystemIcons.Shield.ToBitmap(), 146, 348, 116);
+            preflightButton = CreateButton("只读检查", SystemIcons.Shield.ToBitmap(), 134, 348, 104);
             preflightButton.Click += delegate { StartPreflight(); };
             Controls.Add(preflightButton);
-            backupButton = CreateButton("备份系统", SystemIcons.Application.ToBitmap(), 272, 348, 126);
+            backupButton = CreateButton("备份系统", SystemIcons.Application.ToBitmap(), 248, 348, 112);
             backupButton.Click += delegate { StartBackup(); };
             Controls.Add(backupButton);
-            restoreButton = CreateButton("恢复备份", SystemIcons.Application.ToBitmap(), 408, 348, 126);
+            selectBackupButton = CreateButton("选择已有备份", SystemIcons.Application.ToBitmap(), 370, 348, 136);
+            selectBackupButton.Click += delegate { ChooseExistingBackup(); };
+            Controls.Add(selectBackupButton);
+            restoreButton = CreateButton("恢复备份", SystemIcons.Application.ToBitmap(), 516, 348, 112);
             restoreButton.Click += delegate { ChooseAndStartRestore(); };
             Controls.Add(restoreButton);
-            flashButton = CreateButton("开始刷机", SystemIcons.Warning.ToBitmap(), 544, 348, 132);
+            flashButton = CreateButton("开始刷机", SystemIcons.Warning.ToBitmap(), 638, 348, 112);
             flashButton.BackColor = Color.FromArgb(180, 35, 24);
             flashButton.ForeColor = Color.White;
             flashButton.FlatAppearance.BorderColor = Color.FromArgb(180, 35, 24);
             flashButton.Click += delegate { StartFlash(); };
             Controls.Add(flashButton);
-            openBackupsButton = CreateButton("打开备份目录", SystemIcons.Application.ToBitmap(), 686, 348, 150);
+            openBackupsButton = CreateButton("打开备份目录", SystemIcons.Application.ToBitmap(), 760, 348, 150);
             openBackupsButton.Click += delegate { OpenBackups(); };
             Controls.Add(openBackupsButton);
+
+            selectedBackupValue = new Label
+            {
+                Text = "已有备份：未选择",
+                ForeColor = Color.FromArgb(71, 84, 103),
+                AutoEllipsis = true,
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
+            };
+            selectedBackupValue.SetBounds(22, 390, 930, 22);
+            Controls.Add(selectedBackupValue);
+
+            backupCheck = new CheckBox
+            {
+                Text = "刷机前创建本机恢复备份（推荐，默认勾选，可取消）",
+                Checked = true,
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
+            };
+            backupCheck.SetBounds(22, 414, 930, 26);
+            backupCheck.CheckedChanged += delegate
+            {
+                if (backupCheck.Checked && selectedBackupPath != null)
+                {
+                    selectedBackupPath = null;
+                    selectedBackupValue.Text = "已有备份：未选择";
+                }
+                UpdateControls();
+            };
+            Controls.Add(backupCheck);
 
             eraseCheck = new CheckBox
             {
                 Text = "我已确认：刷机会清空这台 D22 的账号、应用数据、通信录、短信、Wi-Fi 和 SIP 配置",
                 Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
             };
-            eraseCheck.SetBounds(22, 396, 930, 28);
+            eraseCheck.SetBounds(22, 442, 930, 28);
             eraseCheck.CheckedChanged += delegate { UpdateControls(); };
             Controls.Add(eraseCheck);
 
@@ -149,7 +184,7 @@ namespace D22FlashTool
                 Maximum = 100,
                 Style = ProgressBarStyle.Continuous
             };
-            progress.SetBounds(22, 430, 956, 18);
+            progress.SetBounds(22, 478, 956, 18);
             Controls.Add(progress);
 
             Label logTitle = new Label
@@ -157,7 +192,7 @@ namespace D22FlashTool
                 Text = "运行日志",
                 Font = new Font("Microsoft YaHei UI", 10F, FontStyle.Bold),
                 AutoSize = true,
-                Location = new Point(20, 460)
+                Location = new Point(20, 508)
             };
             Controls.Add(logTitle);
             log = new TextBox
@@ -170,7 +205,7 @@ namespace D22FlashTool
                 Font = new Font("Consolas", 9F),
                 Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right
             };
-            log.SetBounds(20, 486, 960, 284);
+            log.SetBounds(20, 534, 960, 236);
             Controls.Add(log);
             Label footer = new Label
             {
@@ -347,16 +382,50 @@ namespace D22FlashTool
                 CommonArguments() + " -BackupBase " + DeviceDetector.Quote(backupRoot) + " -Reason manual");
         }
 
+        private void ChooseExistingBackup()
+        {
+            if (IsBusy()) { return; }
+            using (FolderBrowserDialog dialog = new FolderBrowserDialog())
+            {
+                dialog.Description = "选择包含backup-status.txt、backup-manifest.tsv、images和rescue-card的D22本机备份";
+                dialog.SelectedPath = Directory.Exists(backupRoot) ? backupRoot : toolRoot;
+                if (dialog.ShowDialog(this) != DialogResult.OK) { return; }
+                string root = dialog.SelectedPath;
+                string[] required = new string[]
+                {
+                    "backup-status.txt", "backup-info.txt", "backup-manifest.tsv",
+                    Path.Combine("images", "boot.img"), Path.Combine("images", "vendor.img"), Path.Combine("images", "system.img"),
+                    Path.Combine("private", "recovery-patched.img"),
+                    Path.Combine("rescue-card", "D22_RESCUE_MANIFEST.txt"), Path.Combine("rescue-card", "D22_RESCUE_TEST.zip"),
+                    Path.Combine("rescue-card", "D22_RESCUE_UPDATE.zip"), Path.Combine("rescue-card", "SHA256SUMS.txt")
+                };
+                foreach (string relative in required)
+                {
+                    if (!File.Exists(Path.Combine(root, relative)))
+                    {
+                        MessageBox.Show("所选目录不是完整的D22本机备份，缺少：" + relative,
+                            "备份不完整", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                        return;
+                    }
+                }
+                selectedBackupPath = root;
+                selectedBackupValue.Text = "已有备份：" + root;
+                backupCheck.Checked = false;
+                AppendLog("已选择已有本机备份，刷机后端仍会再次核对设备绑定和全部哈希。");
+                UpdateControls();
+            }
+        }
+
         private void ChooseAndStartRestore()
         {
             if (device == null || firmware == null || IsBusy()) { return; }
             using (FolderBrowserDialog dialog = new FolderBrowserDialog())
             {
-                dialog.Description = "选择包含备份清单.tsv 和 partitions 目录的 D22 系统备份";
+                dialog.Description = "选择包含backup-manifest.tsv和images目录的D22本机备份";
                 dialog.SelectedPath = Directory.Exists(backupRoot) ? backupRoot : toolRoot;
                 if (dialog.ShowDialog(this) != DialogResult.OK) { return; }
                 DialogResult answer = MessageBox.Show(
-                    "恢复前会先制作当前系统的保险备份，然后写入所选 boot/system/vendor，并清空 userdata。\r\n\r\n" +
+                    "恢复前会先制作当前系统的保险备份，然后写入所选boot/system/vendor，并清空userdata。\r\n\r\n" +
                     "备份目录：" + dialog.SelectedPath + "\r\n\r\n确认开始恢复吗？",
                     "确认恢复系统备份", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
                 if (answer != DialogResult.Yes) { return; }
@@ -379,9 +448,14 @@ namespace D22FlashTool
         private void StartFlash()
         {
             if (device == null || firmware == null || !preflightPassed || !eraseCheck.Checked || IsBusy()) { return; }
+            string backupMode = backupCheck.Checked
+                ? "将先创建新的本机恢复备份和TF卡恢复目录。"
+                : (selectedBackupPath != null
+                    ? "将复用已选择的本机备份，后端会核对设备绑定和全部哈希。"
+                    : "你已取消备份，本次刷机不会创建可供救援的本机恢复目录。");
             DialogResult answer = MessageBox.Show(
                 "目标设备：" + device.Model + " / " + MaskSerial(device.Serial) + "\r\n\r\n" +
-                "刷机将先备份 boot、system、vendor，然后覆盖系统并清空 userdata。\r\n" +
+                backupMode + "\r\n刷机将覆盖系统并清空userdata。\r\n" +
                 "确认使用 USB 对这台设备开始刷机吗？",
                 "确认开始刷机", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
             if (answer != DialogResult.Yes) { return; }
@@ -389,9 +463,22 @@ namespace D22FlashTool
             writingPartitions = false;
             currentOperation = "完整刷机";
             SetStatus("完整刷机已开始，请勿拔线或关闭电脑。", Color.FromArgb(180, 35, 24));
-            AppendLog("用户确认清空数据，启动完整刷机。");
+            AppendLog("用户确认清空数据，启动完整刷机。" + backupMode);
+            string backupArguments;
+            if (backupCheck.Checked)
+            {
+                backupArguments = " -BackupBase " + DeviceDetector.Quote(backupRoot);
+            }
+            else if (selectedBackupPath != null)
+            {
+                backupArguments = " -ExistingBackupRoot " + DeviceDetector.Quote(selectedBackupPath);
+            }
+            else
+            {
+                backupArguments = " -SkipBackup";
+            }
             StartPowerShell(Path.Combine(firmware.PackageRoot, "flash_d22_full.ps1"),
-                CommonArguments() + " -BackupBase " + DeviceDetector.Quote(backupRoot));
+                CommonArguments() + backupArguments);
         }
 
         private string CommonArguments()
@@ -462,6 +549,12 @@ namespace D22FlashTool
                     }
                 }
                 if (line.Contains("只读准入检查通过")) { preflightPassed = true; }
+                if (line.StartsWith("D22_BACKUP_COMPLETE:", StringComparison.Ordinal))
+                {
+                    selectedBackupPath = line.Substring("D22_BACKUP_COMPLETE:".Length).Trim();
+                    selectedBackupValue.Text = "已有备份：" + selectedBackupPath;
+                    backupCheck.Checked = false;
+                }
             });
         }
 
@@ -497,7 +590,7 @@ namespace D22FlashTool
                 AppendLog(completedOperation + "退出码：" + exitCode);
                 if ((completedOperation == "完整刷机" || completedOperation == "恢复备份") && progress.Value >= 65)
                 {
-                    MessageBox.Show("失败发生在分区写入阶段或之后。请勿断电，先根据日志和 D22备份目录判断恢复路径。",
+                    MessageBox.Show("失败发生在分区写入阶段或之后。请勿断电，先根据日志和D22_BACKUPS目录判断恢复路径。",
                         "操作未完成", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
             }
@@ -529,9 +622,11 @@ namespace D22FlashTool
             detectButton.Enabled = !busy && firmware != null;
             preflightButton.Enabled = !busy && device != null;
             backupButton.Enabled = !busy && device != null;
+            selectBackupButton.Enabled = !busy;
             restoreButton.Enabled = !busy && device != null;
             openBackupsButton.Enabled = !busy;
             eraseCheck.Enabled = !busy && preflightPassed;
+            backupCheck.Enabled = !busy;
             flashButton.Enabled = !busy && device != null && preflightPassed && eraseCheck.Checked;
         }
 

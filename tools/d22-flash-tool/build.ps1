@@ -1,13 +1,28 @@
+param(
+    [string]$PackageRoot = "",
+    [string]$ArchivePath = ""
+)
+
 $ErrorActionPreference = "Stop"
 
 $projectRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $sourceDirectory = Join-Path $projectRoot "src"
 $outputDirectory = Join-Path $projectRoot "dist"
-$output = Join-Path $outputDirectory "D22线刷工具.exe"
-$report = Join-Path $outputDirectory "离线自检结果.txt"
+$output = Join-Path $outputDirectory "D22-Flash-Tool-v3.0.0.exe"
+$report = Join-Path $outputDirectory "offline-self-test.txt"
 $generated = Join-Path $outputDirectory "BuildConstants.g.cs"
-$packageRoot = (Resolve-Path (Join-Path $projectRoot "..\..\firmware_D22_universal_full_v2_20260830")).Path
-$archive = (Resolve-Path (Join-Path $projectRoot "..\..\D22-universal-full-v2-20260830.tar.gz")).Path
+$defaultPackageRoot = Join-Path $projectRoot "..\..\firmware_D22_universal_full_v3_20260831"
+$defaultArchive = Join-Path $projectRoot "..\..\D22-universal-full-v3-20260831.tar.gz"
+if (-not $PackageRoot) { $PackageRoot = $defaultPackageRoot }
+if (-not $ArchivePath) { $ArchivePath = $defaultArchive }
+if (-not (Test-Path -LiteralPath $PackageRoot -PathType Container)) {
+    throw "未找到固件目录。请使用 -PackageRoot 指定已解压的 v3 固件目录。"
+}
+if (-not (Test-Path -LiteralPath $ArchivePath -PathType Leaf)) {
+    throw "未找到固件归档。请使用 -ArchivePath 指定正式 v3 .tar.gz 文件。"
+}
+$packageRoot = (Resolve-Path -LiteralPath $PackageRoot).Path
+$archive = (Resolve-Path -LiteralPath $ArchivePath).Path
 $csc = "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 
 if (-not (Test-Path -LiteralPath $csc)) { throw "未找到 .NET Framework C# 编译器" }
