@@ -79,12 +79,14 @@
 
 ### 下载完整固件
 
-完整固件不直接提交到 Git 历史，而是放在本项目的 [GitHub Releases](../../releases/latest) 中。原因是 GitHub 普通 Git 对单文件有 100 MiB 限制，而完整固件压缩包约 1 GiB。
+完整固件和线刷工具同时发布到 Cloudflare R2 镜像与本项目的 [GitHub Releases](../../releases/latest)。完整固件不直接提交到 Git 历史，因为 GitHub 普通 Git 对单文件有 100 MiB 限制，而完整固件压缩包约 1 GiB。
 
 普通用户下载以下两个文件：
 
-1. `D22-Flash-Tool.exe`（启动后的程序名称为“D22 线刷工具”）
-2. `D22-universal-full-v2-20260830.tar.gz`
+1. [D22-Flash-Tool.exe](https://cdn.elfradio.net/D22/D22-Flash-Tool.exe)（启动后的程序名称为“D22 线刷工具”）
+2. [D22-universal-full-v2-20260830.tar.gz](https://cdn.elfradio.net/D22/D22-universal-full-v2-20260830.tar.gz)
+
+以上 R2 公开文件已经完成长度和 SHA-256 全量回读校验；GitHub Releases 保留为备用下载入口。
 
 启动工具后点击“选择刷机包”，只选择上述 `.tar.gz` 即可。用户不需要选择第二个校验文件；工具内置官方固件 SHA-256，会先校验整个压缩包，再按包内 `固件清单.tsv` 校验 18 个镜像。也可以只下载 EXE，再由用户明确点击“从 GitHub 下载”。工具启动时不会自动联网或搜索电脑上的固件。
 
