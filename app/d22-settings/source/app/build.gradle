@@ -1,0 +1,26 @@
+apply plugin: 'com.android.application'
+
+android {
+    namespace 'net.elfradio.d22settings'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'net.elfradio.d22settings'
+        minSdk 23
+        targetSdk 27
+        versionCode 16
+        versionName '1.7.0-d22-keyboard'
+    }
+
+    testOptions {
+        unitTests.returnDefaultValues = true
+    }
+
+    lint {
+        disable 'ExpiredTargetSdkVersion'
+    }
+}
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+}

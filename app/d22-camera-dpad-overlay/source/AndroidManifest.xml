@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.codex.d22.camera.dpad.overlay"
+    android:versionCode="6"
+    android:versionName="1.5-stable-visible-focus">
+    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="26" />
+    <overlay
+        android:isStatic="true"
+        android:targetPackage="com.mediatek.camera"
+        android:priority="999" />
+    <application android:hasCode="false" android:label="D22 相机方向键适配" />
+</manifest>

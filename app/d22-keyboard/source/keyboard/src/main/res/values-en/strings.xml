@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">D22 Keyboard</string>
+    <string name="key_filter_name">D22 keyboard key support</string>
+    <string name="key_filter_description">Lets the D-pad and camera key control the D22 keyboard only while it is visible.</string>
+</resources>

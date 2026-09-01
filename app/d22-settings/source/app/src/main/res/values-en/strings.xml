@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">D22 Settings</string>
+    <string name="title_settings">D22 Settings</string>
+    <string name="title_apps">Foreground App</string>
+    <string name="foreground_app">Foreground App</string>
+    <string name="zello_keepalive">Keep Zello Online</string>
+    <string name="return_delay">Return Delay</string>
+    <string name="call_whitelist">Call Whitelist</string>
+    <string name="title_call_whitelist">Call Whitelist</string>
+    <string name="whitelist_filter">Whitelist Filter</string>
+    <string name="add_number">Add Number</string>
+    <string name="edit_number">Edit Number</string>
+    <string name="delete_number">Delete Number</string>
+    <string name="cancel">Cancel</string>
+    <string name="save_number">Save</string>
+    <string name="keypad_delete">Delete</string>
+    <string name="number_example">Example: +61-0444 555 666</string>
+    <string name="country_code_label">Country\ncode</string>
+    <string name="phone_number_label">Phone\nnumber</string>
+    <string name="select_country_code">Country</string>
+    <string name="select_phone_number">Number</string>
+    <string name="title_edit_number">Edit Number</string>
+    <string name="title_add_number">Add Number</string>
+    <string name="title_number_actions">Number Actions</string>
+    <string name="number_empty">Enter country and phone numbers</string>
+    <string name="number_invalid">Invalid number format</string>
+    <string name="number_exists">Number already exists</string>
+    <string name="enabled_count_format">On (%1$d)</string>
+    <string name="wifi_settings">Wi-Fi Settings</string>
+    <string name="bluetooth_settings">Bluetooth Settings</string>
+    <string name="launcher_settings">Launcher Settings</string>
+    <string name="android_settings">Android Settings</string>
+    <string name="disabled">Not fixed</string>
+    <string name="enabled">On</string>
+    <string name="off">Off</string>
+    <string name="seconds_format">%1$d sec</string>
+    <string name="save_failed">Unable to save settings</string>
+    <string name="input_method_unavailable">Unable to enable the system keyboard</string>
+</resources>

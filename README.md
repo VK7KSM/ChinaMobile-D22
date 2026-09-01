@@ -25,6 +25,10 @@
 - [《和对讲专业版 D22 使用说明》](docs/01.%E5%92%8C%E5%AF%B9%E8%AE%B2_%E4%B8%93%E4%B8%9A%E7%89%88D22%E4%BD%BF%E7%94%A8%E8%AF%B4%E6%98%8E.PDF)
 - [《和对讲专业版 D22 宣传彩页》](docs/02.%E5%92%8C%E5%AF%B9%E8%AE%B2_%E4%B8%93%E4%B8%9A%E7%89%88D22%E5%AE%A3%E4%BC%A0%E5%BD%A9%E9%A1%B5.PDF)
 
+## 独立 APK
+
+固件中的原创和二次开发 APK 已在 [app 目录](app/) 单独发布，并提供[中文功能与修改说明](app/README.md)和[英文说明](app/README_EN.md)。该目录包含最终 APK、SHA-256、原创应用源码，以及定制 Linphone 的上游基线、GPLv3 许可证和修改补丁。
+
 ## 固件内容
 
 - Zello 官方版及实体 PTT 对讲；

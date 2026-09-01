@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">D22 键盘</string>
+    <string name="key_filter_name">D22 键盘按键支持</string>
+    <string name="key_filter_description">仅在 D22 键盘显示时，让实体方向键和相机键操作键盘。</string>
+</resources>

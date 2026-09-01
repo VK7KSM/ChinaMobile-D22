@@ -1,0 +1,598 @@
+diff --git a/app/build.gradle b/app/build.gradle
+index 45c600f..c3fe82a 100644
+--- a/app/build.gradle
++++ b/app/build.gradle
+@@ -254,7 +254,7 @@ dependencies {
+         implementation 'com.google.firebase:firebase-messaging'
+     }
+ 
+-    implementation 'org.linphone:linphone-sdk-android:5.4+'
++    implementation 'org.linphone:linphone-sdk-android:5.4.33'
+ 
+     // Only enable leak canary prior to release
+     // debugImplementation 'com.squareup.leakcanary:leakcanary-android:2.10'
+diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+index c1b1062..76f9f21 100644
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -151,7 +151,7 @@
+             android:turnScreenOn="true"
+             android:showWhenLocked="true"
+             android:resizeableActivity="true"
+-            android:supportsPictureInPicture="true" />
++            android:supportsPictureInPicture="false" />
+ 
+         <activity
+             android:name=".activities.chat_bubble.ChatBubbleActivity"
+@@ -231,6 +231,21 @@
+             android:enabled="true"
+             android:exported="false" />
+ 
++        <receiver
++            android:name=".notifications.D22CallControlReceiver"
++            android:enabled="true"
++            android:exported="true"
++            android:permission="android.permission.DUMP">
++            <intent-filter>
++                <action android:name="org.linphone.D22_SHOW_OR_ANSWER_CALL_ACTION" />
++                <action android:name="org.linphone.D22_HANGUP_CALL_ACTION" />
++                <action android:name="org.linphone.D22_AUDIO_DIAGNOSTICS_ACTION" />
++                <action android:name="org.linphone.D22_AUDIO_ENABLE_AEC_ACTION" />
++                <action android:name="org.linphone.D22_AUDIO_CALIBRATE_AEC_ACTION" />
++                <action android:name="org.linphone.D22_AUDIO_FORCE_WEBRTC_AEC_ACTION" />
++            </intent-filter>
++        </receiver>
++
+         <receiver android:name=".core.BootReceiver"
+             android:exported="true">
+             <intent-filter>
+@@ -253,4 +268,4 @@
+ 
+     </application>
+ 
+-</manifest>
+\ No newline at end of file
++</manifest>
+diff --git a/app/src/main/java/org/linphone/activities/GenericActivity.kt b/app/src/main/java/org/linphone/activities/GenericActivity.kt
+index 4498c86..7fa6ba1 100644
+--- a/app/src/main/java/org/linphone/activities/GenericActivity.kt
++++ b/app/src/main/java/org/linphone/activities/GenericActivity.kt
+@@ -22,9 +22,16 @@ package org.linphone.activities
+ import android.annotation.SuppressLint
+ import android.content.pm.ActivityInfo
+ import android.content.res.Configuration
++import android.graphics.Color
++import android.graphics.Rect
++import android.graphics.drawable.GradientDrawable
+ import android.os.Bundle
+ import android.util.DisplayMetrics
+ import android.view.Display
++import android.view.KeyEvent
++import android.view.View
++import android.view.ViewGroup
++import android.widget.EditText
+ import androidx.appcompat.app.AppCompatActivity
+ import androidx.appcompat.app.AppCompatDelegate
+ import androidx.lifecycle.lifecycleScope
+@@ -47,6 +54,17 @@ abstract class GenericActivity : AppCompatActivity() {
+     val isDestructionPending: Boolean
+         get() = _isDestructionPending
+ 
++    private var d22FocusedView: View? = null
++    private var d22FocusedViewOriginalAlpha = 1f
++    private val d22FocusRing by lazy {
++        GradientDrawable().apply {
++            shape = GradientDrawable.RECTANGLE
++            setColor(Color.argb(48, 0, 255, 255))
++            setStroke((4 * resources.displayMetrics.density).toInt().coerceAtLeast(3), Color.CYAN)
++            cornerRadius = 4 * resources.displayMetrics.density
++        }
++    }
++
+     open fun onLayoutChanges(foldingFeature: FoldingFeature?) { }
+ 
+     @SuppressLint("SourceLockedOrientationActivity")
+@@ -108,6 +126,155 @@ abstract class GenericActivity : AppCompatActivity() {
+         ActivityNavigator.applyPopAnimationsToPendingTransition(this)
+     }
+ 
++    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
++        val direction = when (event.keyCode) {
++            KeyEvent.KEYCODE_DPAD_UP -> View.FOCUS_UP
++            KeyEvent.KEYCODE_DPAD_DOWN -> View.FOCUS_DOWN
++            KeyEvent.KEYCODE_DPAD_LEFT -> View.FOCUS_LEFT
++            KeyEvent.KEYCODE_DPAD_RIGHT -> View.FOCUS_RIGHT
++            else -> 0
++        }
++        if (direction != 0) {
++            if (event.action == KeyEvent.ACTION_DOWN) {
++                Log.i("[Generic Activity] D22 direction key [${event.keyCode}]")
++                moveD22Focus(direction)
++            }
++            return true
++        }
++
++        if (event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER ||
++            event.keyCode == KeyEvent.KEYCODE_ENTER ||
++            event.keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER
++        ) {
++            if (event.action == KeyEvent.ACTION_UP) {
++                val target = d22FocusedView?.takeIf { it.isShown && it.isEnabled }
++                    ?: currentFocus?.takeIf { it.isShown && it.isEnabled }
++                if (target != null) target.performClick() else moveD22Focus(View.FOCUS_DOWN)
++            }
++            return true
++        }
++
++        return super.dispatchKeyEvent(event)
++    }
++
++    private fun moveD22Focus(direction: Int) {
++        val root = window.decorView as? ViewGroup ?: return
++        val targets = mutableListOf<View>()
++        collectD22Targets(root, targets)
++        if (targets.isEmpty()) return
++
++        val current = d22FocusedView?.takeIf { it in targets }
++            ?: currentFocus?.takeIf { it in targets }
++
++        val tabIds = intArrayOf(R.id.history, R.id.contacts, R.id.dialer, R.id.chat)
++        val currentTabIndex = current?.let { tabIds.indexOf(it.id) } ?: -1
++        if (currentTabIndex >= 0) {
++            if (direction == View.FOCUS_DOWN) return
++            if (direction == View.FOCUS_LEFT || direction == View.FOCUS_RIGHT) {
++                val offset = if (direction == View.FOCUS_LEFT) -1 else 1
++                val nextTabIndex = (currentTabIndex + offset + tabIds.size) % tabIds.size
++                val nextTab = root.findViewById<View>(tabIds[nextTabIndex]) ?: return
++                Log.i("[Generic Activity] D22 switching bottom tab to [${nextTab.id}]")
++                nextTab.performClick()
++                focusD22View(nextTab)
++                return
++            }
++        }
++
++        val currentRect = Rect()
++        current?.getGlobalVisibleRect(currentRect)
++
++        val next = if (current == null || currentRect.isEmpty) {
++            when (direction) {
++                View.FOCUS_UP -> targets.maxByOrNull { centerY(it) }
++                View.FOCUS_LEFT -> targets.maxByOrNull { centerX(it) }
++                View.FOCUS_RIGHT -> targets.minByOrNull { centerX(it) }
++                else -> targets.minByOrNull { centerY(it) }
++            }
++        } else {
++            val cx = currentRect.exactCenterX()
++            val cy = currentRect.exactCenterY()
++            targets.asSequence()
++                .filter { it !== current }
++                .mapNotNull { candidate ->
++                    val rect = Rect()
++                    if (!candidate.getGlobalVisibleRect(rect) || rect.isEmpty) return@mapNotNull null
++                    val dx = rect.exactCenterX() - cx
++                    val dy = rect.exactCenterY() - cy
++                    val valid = when (direction) {
++                        View.FOCUS_UP -> dy < -1
++                        View.FOCUS_DOWN -> dy > 1
++                        View.FOCUS_LEFT -> dx < -1
++                        View.FOCUS_RIGHT -> dx > 1
++                        else -> false
++                    }
++                    if (!valid) return@mapNotNull null
++                    val primary = if (direction == View.FOCUS_UP || direction == View.FOCUS_DOWN) {
++                        kotlin.math.abs(dy)
++                    } else {
++                        kotlin.math.abs(dx)
++                    }
++                    val secondary = if (direction == View.FOCUS_UP || direction == View.FOCUS_DOWN) {
++                        kotlin.math.abs(dx)
++                    } else {
++                        kotlin.math.abs(dy)
++                    }
++                    candidate to (primary * primary + secondary * secondary * 4f)
++                }
++                .minByOrNull { it.second }
++                ?.first
++        }
++
++        next?.let { focusD22View(it) }
++    }
++
++    private fun collectD22Targets(view: View, targets: MutableList<View>) {
++        if (!view.isShown || !view.isEnabled || view.alpha <= 0f) return
++        val rect = Rect()
++        if ((view.isClickable || view is EditText) && view.getGlobalVisibleRect(rect) && !rect.isEmpty) {
++            view.isFocusable = true
++            view.isFocusableInTouchMode = true
++            targets.add(view)
++        }
++        if (view is ViewGroup) {
++            for (index in 0 until view.childCount) collectD22Targets(
++                view.getChildAt(index),
++                targets
++            )
++        }
++    }
++
++    private fun focusD22View(view: View) {
++        d22FocusedView?.takeIf { it !== view }?.alpha = d22FocusedViewOriginalAlpha
++        d22FocusedViewOriginalAlpha = view.alpha
++        d22FocusedView = view
++        view.alpha = 0.62f
++        view.requestFocus()
++
++        Log.i("[Generic Activity] D22 focused view [${view.javaClass.simpleName}] id [${view.id}]")
++
++        val decor = window.decorView
++        val targetRect = Rect()
++        val decorRect = Rect()
++        if (!view.getGlobalVisibleRect(targetRect) || !decor.getGlobalVisibleRect(decorRect)) return
++        targetRect.offset(-decorRect.left, -decorRect.top)
++        val inset = (2 * resources.displayMetrics.density).toInt().coerceAtLeast(2)
++        targetRect.inset(-inset, -inset)
++        decor.overlay.remove(d22FocusRing)
++        d22FocusRing.bounds = targetRect
++        decor.overlay.add(d22FocusRing)
++    }
++
++    private fun centerX(view: View): Float {
++        val rect = Rect()
++        return if (view.getGlobalVisibleRect(rect)) rect.exactCenterX() else Float.MAX_VALUE
++    }
++
++    private fun centerY(view: View): Float {
++        val rect = Rect()
++        return if (view.getGlobalVisibleRect(rect)) rect.exactCenterY() else Float.MAX_VALUE
++    }
++
+     fun isTablet(): Boolean {
+         return resources.getBoolean(R.bool.isTablet)
+     }
+diff --git a/app/src/main/java/org/linphone/activities/main/contact/fragments/MasterContactsFragment.kt b/app/src/main/java/org/linphone/activities/main/contact/fragments/MasterContactsFragment.kt
+index d7972e4..4327258 100644
+--- a/app/src/main/java/org/linphone/activities/main/contact/fragments/MasterContactsFragment.kt
++++ b/app/src/main/java/org/linphone/activities/main/contact/fragments/MasterContactsFragment.kt
+@@ -288,6 +288,15 @@ class MasterContactsFragment : MasterFragment<ContactMasterFragmentBinding, Cont
+             return@setOnEditorActionListener false
+         })
+ 
++        // D22 has no touch screen: open contacts in browse mode instead of
++        // focusing the search field and covering the list with the keyboard.
++        binding.searchBar.clearFocus()
++        binding.contactsList.isFocusableInTouchMode = true
++        binding.contactsList.requestFocus()
++        binding.contactsList.post {
++            (requireActivity() as MainActivity).hideKeyboard()
++        }
++
+         binding.setNewContactClickListener {
+             // Remove any previously selected contact
+             sharedViewModel.selectedContact.value = null
+diff --git a/app/src/main/java/org/linphone/activities/voip/CallActivity.kt b/app/src/main/java/org/linphone/activities/voip/CallActivity.kt
+index 089bf91..21a6126 100644
+--- a/app/src/main/java/org/linphone/activities/voip/CallActivity.kt
++++ b/app/src/main/java/org/linphone/activities/voip/CallActivity.kt
+@@ -25,6 +25,7 @@ import android.content.pm.PackageManager
+ import android.content.res.Configuration
+ import android.os.Build
+ import android.os.Bundle
++import android.view.KeyEvent
+ import androidx.annotation.RequiresApi
+ import androidx.databinding.DataBindingUtil
+ import androidx.lifecycle.ViewModelProvider
+@@ -42,9 +43,11 @@ import org.linphone.activities.voip.viewmodels.StatisticsListViewModel
+ import org.linphone.compatibility.Compatibility
+ import org.linphone.core.Call
+ import org.linphone.core.GlobalState
++import org.linphone.core.Reason
+ import org.linphone.core.tools.Log
+ import org.linphone.databinding.VoipActivityBinding
+ import org.linphone.mediastream.Version
++import org.linphone.notifications.D22CallControlReceiver
+ import org.linphone.utils.PermissionHelper
+ 
+ class CallActivity : ProximitySensorActivity() {
+@@ -53,6 +56,7 @@ class CallActivity : ProximitySensorActivity() {
+     private lateinit var callsViewModel: CallsViewModel
+     private lateinit var conferenceViewModel: ConferenceViewModel
+     private lateinit var statsViewModel: StatisticsListViewModel
++    private var consumeD22AnswerKeyUntilUp = false
+ 
+     override fun onCreate(savedInstanceState: Bundle?) {
+         // Flag in manifest should be enough starting Android 8.1
+@@ -68,6 +72,64 @@ class CallActivity : ProximitySensorActivity() {
+         binding.lifecycleOwner = this
+     }
+ 
++    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
++        val isD22ConfirmKey = event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER ||
++            event.keyCode == KeyEvent.KEYCODE_ENTER ||
++            event.keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER
++        if (isD22ConfirmKey) {
++            val suppressReceiverAnswerSequence =
++                D22CallControlReceiver.isAnswerKeySequenceSuppressed()
++            if (consumeD22AnswerKeyUntilUp || suppressReceiverAnswerSequence) {
++                if (event.action == KeyEvent.ACTION_UP) {
++                    consumeD22AnswerKeyUntilUp = false
++                    D22CallControlReceiver.clearAnswerKeySequenceSuppression()
++                }
++                return true
++            }
++
++            // A held center key generates repeat DOWN events. Never let those reach
++            // Linphone's long-click handlers while a call is present.
++            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount > 0 &&
++                coreContext.core.callsNb > 0
++            ) {
++                if (::controlsViewModel.isInitialized) {
++                    controlsViewModel.hideCallStats()
++                }
++                return true
++            }
++        }
++
++        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
++            val call = coreContext.core.currentCall ?: coreContext.core.calls.firstOrNull()
++            if (call != null) {
++                if (isD22ConfirmKey) {
++                    if (call.state == Call.State.IncomingReceived ||
++                        call.state == Call.State.IncomingEarlyMedia
++                    ) {
++                        Log.i("[Call Activity] D22 center key answering incoming call")
++                        consumeD22AnswerKeyUntilUp = true
++                        D22CallControlReceiver.suppressAnswerKeySequence()
++                        coreContext.answerCall(call)
++                        return true
++                    }
++                }
++
++                if (event.keyCode == KeyEvent.KEYCODE_BACK) {
++                    Log.i("[Call Activity] D22 back key terminating call in state [${call.state}]")
++                    if (call.state == Call.State.IncomingReceived ||
++                        call.state == Call.State.IncomingEarlyMedia
++                    ) {
++                        call.decline(Reason.Declined)
++                    } else {
++                        call.terminate()
++                    }
++                    return true
++                }
++            }
++        }
++        return super.dispatchKeyEvent(event)
++    }
++
+     override fun onPostCreate(savedInstanceState: Bundle?) {
+         super.onPostCreate(savedInstanceState)
+ 
+@@ -196,9 +258,24 @@ class CallActivity : ProximitySensorActivity() {
+     override fun onUserLeaveHint() {
+         super.onUserLeaveHint()
+ 
+-        if (coreContext.core.currentCall?.currentParams?.isVideoEnabled == true) {
+-            Log.i("[Call Activity] Entering PiP mode")
+-            Compatibility.enterPipMode(this, conferenceViewModel.conferenceExists.value == true)
++        // D22 has no touch screen, so an Android PiP window can't be selected or restored.
++        // A vendor volume-key event can also produce a user-leave hint on this Android 8.1
++        // build. Keep the call UI full-screen instead of trapping the call in PiP over Zello.
++        if (coreContext.core.callsNb > 0) {
++            Log.i("[Call Activity] D22 user-leave hint: restoring full-screen call UI")
++            binding.root.postDelayed(
++                {
++                    if (coreContext.core.callsNb > 0 && !isFinishing && !isDestroyed) {
++                        val intent = Intent(this, CallActivity::class.java)
++                        intent.addFlags(
++                            Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or
++                                Intent.FLAG_ACTIVITY_SINGLE_TOP
++                        )
++                        startActivity(intent)
++                    }
++                },
++                150
++            )
+         }
+     }
+ 
+diff --git a/app/src/main/java/org/linphone/activities/voip/fragments/IncomingCallFragment.kt b/app/src/main/java/org/linphone/activities/voip/fragments/IncomingCallFragment.kt
+index b10a047..d260c74 100644
+--- a/app/src/main/java/org/linphone/activities/voip/fragments/IncomingCallFragment.kt
++++ b/app/src/main/java/org/linphone/activities/voip/fragments/IncomingCallFragment.kt
+@@ -69,9 +69,8 @@ class IncomingCallFragment : GenericFragment<VoipCallIncomingFragmentBinding>()
+         ) {
+             if (it != null) {
+                 val timer = binding.root.findViewById<Chronometer>(R.id.incoming_call_timer)
+-                timer.base =
+-                    SystemClock.elapsedRealtime() - (1000 * it.call.duration) // Linphone timestamps are in seconds
+-                timer.start()
++                timer.stop()
++                timer.base = SystemClock.elapsedRealtime()
+             }
+         }
+ 
+diff --git a/app/src/main/java/org/linphone/activities/voip/fragments/OutgoingCallFragment.kt b/app/src/main/java/org/linphone/activities/voip/fragments/OutgoingCallFragment.kt
+index 8ba1baa..2eb19a9 100644
+--- a/app/src/main/java/org/linphone/activities/voip/fragments/OutgoingCallFragment.kt
++++ b/app/src/main/java/org/linphone/activities/voip/fragments/OutgoingCallFragment.kt
+@@ -66,9 +66,8 @@ class OutgoingCallFragment : GenericVideoPreviewFragment<VoipCallOutgoingFragmen
+         ) {
+             if (it != null) {
+                 val timer = binding.root.findViewById<Chronometer>(R.id.outgoing_call_timer)
+-                timer.base =
+-                    SystemClock.elapsedRealtime() - (1000 * it.call.duration) // Linphone timestamps are in seconds
+-                timer.start()
++                timer.stop()
++                timer.base = SystemClock.elapsedRealtime()
+             }
+         }
+ 
+diff --git a/app/src/main/java/org/linphone/core/CoreContext.kt b/app/src/main/java/org/linphone/core/CoreContext.kt
+index a5b2084..74566c7 100644
+--- a/app/src/main/java/org/linphone/core/CoreContext.kt
++++ b/app/src/main/java/org/linphone/core/CoreContext.kt
+@@ -185,10 +185,9 @@ class CoreContext(
+                     return
+                 }
+ 
+-                // Starting SDK 24 (Android 7.0) we rely on the fullscreen intent of the call incoming notification
+-                if (Version.sdkStrictlyBelow(Version.API24_NOUGAT_70)) {
+-                    onIncomingReceived()
+-                }
++                // D22's Android build doesn't honor notification full-screen intents reliably.
++                // Starting the call activity directly also wakes the display and puts it above Zello.
++                onIncomingReceived()
+ 
+                 if (corePreferences.autoAnswerEnabled) {
+                     val autoAnswerDelay = corePreferences.autoAnswerDelay
+diff --git a/app/src/main/java/org/linphone/notifications/NotificationsManager.kt b/app/src/main/java/org/linphone/notifications/NotificationsManager.kt
+index 8665f52..86936f4 100644
+--- a/app/src/main/java/org/linphone/notifications/NotificationsManager.kt
++++ b/app/src/main/java/org/linphone/notifications/NotificationsManager.kt
+@@ -82,6 +82,17 @@ class NotificationsManager(private val context: Context) {
+         const val INTENT_REPLY_NOTIF_ACTION = "org.linphone.REPLY_ACTION"
+         const val INTENT_HANGUP_CALL_NOTIF_ACTION = "org.linphone.HANGUP_CALL_ACTION"
+         const val INTENT_ANSWER_CALL_NOTIF_ACTION = "org.linphone.ANSWER_CALL_ACTION"
++        const val INTENT_D22_SHOW_OR_ANSWER_CALL_ACTION =
++            "org.linphone.D22_SHOW_OR_ANSWER_CALL_ACTION"
++        const val INTENT_D22_HANGUP_CALL_ACTION = "org.linphone.D22_HANGUP_CALL_ACTION"
++        const val INTENT_D22_AUDIO_DIAGNOSTICS_ACTION =
++            "org.linphone.D22_AUDIO_DIAGNOSTICS_ACTION"
++        const val INTENT_D22_AUDIO_ENABLE_AEC_ACTION =
++            "org.linphone.D22_AUDIO_ENABLE_AEC_ACTION"
++        const val INTENT_D22_AUDIO_CALIBRATE_AEC_ACTION =
++            "org.linphone.D22_AUDIO_CALIBRATE_AEC_ACTION"
++        const val INTENT_D22_AUDIO_FORCE_WEBRTC_AEC_ACTION =
++            "org.linphone.D22_AUDIO_FORCE_WEBRTC_AEC_ACTION"
+         const val INTENT_MARK_AS_READ_ACTION = "org.linphone.MARK_AS_READ_ACTION"
+         const val INTENT_LOCAL_IDENTITY = "LOCAL_IDENTITY"
+         const val INTENT_REMOTE_ADDRESS = "REMOTE_ADDRESS"
+diff --git a/app/src/main/res/layout/numpad.xml b/app/src/main/res/layout/numpad.xml
+index a562746..6c8eca7 100644
+--- a/app/src/main/res/layout/numpad.xml
++++ b/app/src/main/res/layout/numpad.xml
+@@ -12,7 +12,7 @@
+         android:id="@+id/numpad"
+         android:layout_width="match_parent"
+         android:layout_height="match_parent"
+-        android:padding="10dp"
++        android:padding="4dp"
+         android:background="?attr/backgroundColor"
+         app:flexWrap="wrap"
+         app:justifyContent="space_around"
+@@ -98,4 +98,4 @@
+ 
+     </com.google.android.flexbox.FlexboxLayout>
+ 
+-</layout>
+\ No newline at end of file
++</layout>
+diff --git a/app/src/main/res/layout/voip_status_fragment.xml b/app/src/main/res/layout/voip_status_fragment.xml
+index dbc77f6..c6fda5f 100644
+--- a/app/src/main/res/layout/voip_status_fragment.xml
++++ b/app/src/main/res/layout/voip_status_fragment.xml
+@@ -19,12 +19,13 @@
+ 
+         <ImageView
+             android:id="@+id/stats_button"
+-            android:onClick="@{() -> viewModel.showCallStats()}"
+             android:layout_width="wrap_content"
+             android:layout_height="wrap_content"
+             android:layout_alignParentStart="true"
+             android:layout_centerInParent="true"
++            android:clickable="false"
+             android:contentDescription="@{viewModel.callQualityContentDescription}"
++            android:focusable="false"
+             android:padding="10dp"
+             android:src="@{viewModel.callQualityIcon, default=@drawable/call_quality_indicator_0}" />
+ 
+@@ -68,4 +69,4 @@
+ 
+     </RelativeLayout>
+ 
+-</layout>
+\ No newline at end of file
++</layout>
+diff --git a/app/src/main/res/navigation/main_nav_graph.xml b/app/src/main/res/navigation/main_nav_graph.xml
+index 5fa7a2a..592f311 100644
+--- a/app/src/main/res/navigation/main_nav_graph.xml
++++ b/app/src/main/res/navigation/main_nav_graph.xml
+@@ -3,7 +3,7 @@
+     xmlns:tools="http://schemas.android.com/tools"
+     xmlns:app="http://schemas.android.com/apk/res-auto"
+     android:id="@+id/main_nav_graph_xml"
+-    app:startDestination="@id/dialerFragment">
++    app:startDestination="@id/masterContactsFragment">
+ 
+     <fragment
+         android:id="@+id/masterChatRoomsFragment"
+@@ -221,4 +221,4 @@
+         android:id="@+id/action_global_scheduledConferencesFragment"
+         app:destination="@id/scheduledConferencesFragment"/>
+ 
+-</navigation>
+\ No newline at end of file
++</navigation>
+diff --git a/app/src/main/res/values/dimen.xml b/app/src/main/res/values/dimen.xml
+index 7c7b7fa..5ccf75c 100644
+--- a/app/src/main/res/values/dimen.xml
++++ b/app/src/main/res/values/dimen.xml
+@@ -10,7 +10,7 @@
+     <dimen name="chat_message_bubble_file_size">120dp</dimen>
+     <dimen name="chat_message_small_bubble_file_size">50dp</dimen>
+     <dimen name="chat_message_bubble_desired_height">600dp</dimen>
+-    <dimen name="video_preview_max_size">200dp</dimen>
++    <dimen name="video_preview_max_size">100dp</dimen>
+     <dimen name="video_preview_pip_max_size">45dp</dimen>
+     <dimen name="main_activity_tabs_fragment_size">60dp</dimen>
+     <dimen name="main_activity_top_bar_size">60dp</dimen>
+@@ -91,4 +91,4 @@
+     <dimen name="chat_message_emoji_font_size">45sp</dimen>
+     <dimen name="chat_message_emoji_reaction_font_size">20sp</dimen>
+     <dimen name="chat_message_emoji_reactions_count_font_size">14sp</dimen>
+-</resources>
+\ No newline at end of file
++</resources>
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+index f844627..5517514 100644
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -6,7 +6,7 @@
+ 
+ <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+     <string name="app_name" translatable="false">&appName;</string>
+-    <string name="app_name_debug" translatable="false">&appName; (debug)</string>
++    <string name="app_name_debug" translatable="false">&appName;</string>
+     <string name="user_agent_app_name" translatable="false">&appName;Android</string>
+     <string name="service_name">&appName; Service</string>
+     <string name="service_auto_start_description">&appName; has been started automatically</string>
+diff --git a/app/src/main/res/values/styles.xml b/app/src/main/res/values/styles.xml
+index 3de16f3..8b93000 100644
+--- a/app/src/main/res/values/styles.xml
++++ b/app/src/main/res/values/styles.xml
+@@ -79,10 +79,9 @@
+ 
+     <style name="numpad_digit" parent="@android:style/TextAppearance.Medium">
+         <item name="android:textColor">@android:color/transparent</item>
+-        <item name="android:layout_width">wrap_content</item>
+-        <item name="android:layout_height">wrap_content</item>
+-        <item name="layout_maxWidth">50dp</item>
+-        <item name="layout_maxHeight">50dp</item>
++        <item name="android:layout_width">50dp</item>
++        <item name="android:layout_height">36dp</item>
++        <item name="android:scaleType">fitCenter</item>
+     </style>
+ 
+     <style name="call_numpad_digit" parent="@android:style/TextAppearance.Medium">
+diff --git a/gradle.properties b/gradle.properties
+index 6d3fe90..f4957e1 100644
+--- a/gradle.properties
++++ b/gradle.properties
+@@ -17,7 +17,8 @@ org.gradle.jvmargs=-Xmx8192m
+ android.useAndroidX=true
+ # Kotlin code style for this project: "official" or "obsolete":
+ kotlin.code.style=official
+-LinphoneSdkBuildDir=
++LinphoneSdkBuildDir=.
+ android.defaults.buildfeatures.buildconfig=true
+ android.nonTransitiveRClass=true
+ android.nonFinalResIds=true
++android.overridePathCheck=true

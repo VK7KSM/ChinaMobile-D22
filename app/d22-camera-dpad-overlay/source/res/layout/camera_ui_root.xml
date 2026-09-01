@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.mediatek.camera.common.widget.RotateLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@*com.mediatek.camera:id/app_ui"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:splitMotionEvents="false">
+    <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent">
+        <FrameLayout
+            android:id="@*com.mediatek.camera:id/animation_root"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:alpha="0"
+            android:background="@android:color/black"
+            android:visibility="gone">
+            <ImageView
+                android:id="@*com.mediatek.camera:id/animation_view"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:layerType="hardware"
+                android:scaleType="fitXY"
+                android:visibility="gone" />
+        </FrameLayout>
+        <FrameLayout android:id="@*com.mediatek.camera:id/camera_ui_root" android:layout_width="match_parent" android:layout_height="match_parent">
+            <RelativeLayout android:layout_width="match_parent" android:layout_height="match_parent">
+                <LinearLayout
+                    android:id="@*com.mediatek.camera:id/top_bar"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:clickable="false"
+                    android:descendantFocusability="afterDescendants"
+                    android:focusable="false"
+                    android:layoutDirection="ltr">
+                    <com.mediatek.camera.common.widget.RotateImageView
+                        android:id="@*com.mediatek.camera:id/mode"
+                        android:layout_width="35dp"
+                        android:layout_height="35dp"
+                        android:layout_alignParentLeft="true"
+                        android:layout_alignParentTop="true"
+                        android:layout_marginLeft="11dp"
+                        android:layout_marginTop="5.25dp"
+                        android:background="@*com.mediatek.camera:drawable/abc_list_selector_holo_dark"
+                        android:clickable="true"
+                        android:contentDescription="@*com.mediatek.camera:string/accessibility_mode"
+                        android:focusable="true"
+                        android:nextFocusLeft="@*com.mediatek.camera:id/camera_switcher"
+                        android:nextFocusRight="@*com.mediatek.camera:id/flash_icon"
+                        android:nextFocusDown="@*com.mediatek.camera:id/thumbnail"
+                        android:scaleType="fitCenter"
+                        android:visibility="visible" />
+                    <LinearLayout
+                        android:id="@*com.mediatek.camera:id/quick_switcher"
+                        android:layout_width="match_parent"
+                        android:layout_height="30dp"
+                        android:layout_alignParentTop="true"
+                        android:layout_marginRight="@*com.mediatek.camera:dimen/quick_switcher_margin_right_dp"
+                        android:layout_marginTop="7.5dp"
+                        android:layout_toRightOf="@*com.mediatek.camera:id/mode"
+                        android:descendantFocusability="afterDescendants"
+                        android:focusable="false"
+                        android:gravity="center_vertical"
+                        android:layoutDirection="rtl"
+                        android:orientation="horizontal" />
+                </LinearLayout>
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="50dp"
+                    android:layout_alignParentBottom="true"
+                    android:background="@*com.mediatek.camera:color/transparent_background"
+                    android:clickable="true"
+                    android:focusable="false"
+                    android:focusableInTouchMode="false"
+                    android:importantForAccessibility="no" />
+                <com.mediatek.camera.ui.shutter.ShutterRootLayout
+                    android:id="@*com.mediatek.camera:id/shutter_root"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_alignParentBottom="true"
+                    android:layout_centerInParent="true"
+                    android:layout_marginBottom="18.5dp"
+                    android:descendantFocusability="afterDescendants"
+                    android:focusable="false"
+                    android:focusableInTouchMode="false" />
+                <View android:id="@*com.mediatek.camera:id/center" android:layout_width="1dp" android:layout_height="1dp" android:layout_centerInParent="true" android:clickable="false" android:visibility="invisible" />
+                <LinearLayout android:id="@*com.mediatek.camera:id/indicator_view" android:layout_width="wrap_content" android:layout_height="match_parent" android:layout_above="@*com.mediatek.camera:id/center" android:layout_alignParentRight="true" android:layout_below="@*com.mediatek.camera:id/top_bar" android:layout_marginRight="15dp" android:gravity="bottom" android:orientation="vertical" />
+                <View android:id="@*com.mediatek.camera:id/center_bottom" android:layout_width="1dp" android:layout_height="1dp" android:layout_alignParentBottom="true" android:layout_centerInParent="true" android:clickable="false" android:visibility="invisible" />
+                <RelativeLayout
+                    android:id="@*com.mediatek.camera:id/effect"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:layout_alignParentBottom="true"
+                    android:layout_marginBottom="40dp"
+                    android:layout_marginLeft="117dp"
+                    android:layout_toRightOf="@*com.mediatek.camera:id/center_bottom"
+                    android:background="@*com.mediatek.camera:drawable/abc_list_selector_holo_dark"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:nextFocusDown="@*com.mediatek.camera:id/effect"
+                    android:nextFocusLeft="@*com.mediatek.camera:id/shutter_image"
+                    android:nextFocusRight="@*com.mediatek.camera:id/thumbnail"
+                    android:nextFocusUp="@*com.mediatek.camera:id/camera_switcher" />
+                <com.mediatek.camera.common.widget.RotateImageView
+                    android:id="@*com.mediatek.camera:id/thumbnail"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:layout_alignParentBottom="true"
+                    android:layout_marginBottom="38.5dp"
+                    android:layout_marginRight="117dp"
+                    android:layout_toLeftOf="@*com.mediatek.camera:id/center_bottom"
+                    android:background="@*com.mediatek.camera:drawable/abc_list_selector_holo_dark"
+                    android:clickable="true"
+                    android:contentDescription="@*com.mediatek.camera:string/accessibility_thumbnail"
+                    android:focusable="true"
+                    android:nextFocusDown="@*com.mediatek.camera:id/thumbnail"
+                    android:nextFocusLeft="@*com.mediatek.camera:id/effect"
+                    android:nextFocusRight="@*com.mediatek.camera:id/shutter_image"
+                    android:nextFocusUp="@*com.mediatek.camera:id/mode"
+                    android:scaleType="center" />
+                <com.mediatek.camera.common.widget.RotateImageView android:id="@*com.mediatek.camera:id/thumbnail_animation" android:layout_width="40dp" android:layout_height="40dp" android:layout_alignLeft="@*com.mediatek.camera:id/thumbnail" android:layout_alignTop="@*com.mediatek.camera:id/thumbnail" android:clickable="false" android:focusable="false" android:scaleType="center" android:visibility="invisible" />
+            </RelativeLayout>
+            <FrameLayout android:id="@*com.mediatek.camera:id/feature_root" android:layout_width="match_parent" android:layout_height="match_parent" />
+            <FrameLayout android:id="@*com.mediatek.camera:id/quick_switcher_option" android:layout_width="match_parent" android:layout_height="wrap_content" android:visibility="gone" />
+        </FrameLayout>
+        <FrameLayout android:id="@*com.mediatek.camera:id/screen_hint_root" android:layout_width="match_parent" android:layout_height="match_parent" android:clickable="false">
+            <include layout="@*com.mediatek.camera:layout/on_screen_hint" />
+        </FrameLayout>
+    </FrameLayout>
+</com.mediatek.camera.common.widget.RotateLayout>

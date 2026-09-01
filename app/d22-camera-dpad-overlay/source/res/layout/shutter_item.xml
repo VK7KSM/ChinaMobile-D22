@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.mediatek.camera.ui.shutter.ShutterView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content">
+    <com.mediatek.camera.ui.shutter.ShutterButton
+        android:id="@*com.mediatek.camera:id/shutter_image"
+        android:layout_width="79dp"
+        android:layout_height="79dp"
+        android:layout_alignParentBottom="true"
+        android:layout_centerHorizontal="true"
+        android:background="@*com.mediatek.camera:drawable/abc_list_selector_holo_dark"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:nextFocusDown="@*com.mediatek.camera:id/shutter_image"
+        android:nextFocusLeft="@*com.mediatek.camera:id/thumbnail"
+        android:nextFocusRight="@*com.mediatek.camera:id/effect"
+        android:nextFocusUp="@*com.mediatek.camera:id/hdr_icon"
+        android:scaleType="centerInside">
+        <requestFocus />
+    </com.mediatek.camera.ui.shutter.ShutterButton>
+    <com.mediatek.camera.common.widget.StrokeTextView
+        android:id="@*com.mediatek.camera:id/shutter_text"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_above="@*com.mediatek.camera:id/shutter_image"
+        android:layout_centerHorizontal="true"
+        android:background="@*com.mediatek.camera:drawable/abc_list_selector_holo_dark"
+        android:clickable="true"
+        android:enabled="true"
+        android:focusable="false"
+        android:gravity="center"
+        android:maxLines="1"
+        android:textAppearance="?android:textAppearanceMedium"
+        android:textColor="#FFFFFFFF"
+        android:textSize="20sp" />
+</com.mediatek.camera.ui.shutter.ShutterView>

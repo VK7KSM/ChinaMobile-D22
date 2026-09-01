@@ -25,6 +25,10 @@ Official documents in Chinese:
 - [D22 User Manual](docs/01.%E5%92%8C%E5%AF%B9%E8%AE%B2_%E4%B8%93%E4%B8%9A%E7%89%88D22%E4%BD%BF%E7%94%A8%E8%AF%B4%E6%98%8E.PDF)
 - [D22 Product Brochure](docs/02.%E5%92%8C%E5%AF%B9%E8%AE%B2_%E4%B8%93%E4%B8%9A%E7%89%88D22%E5%AE%A3%E4%BC%A0%E5%BD%A9%E9%A1%B5.PDF)
 
+## Standalone APKs
+
+Original and modified firmware APKs are published separately under the [app directory](app/), with independent [Chinese](app/README.md) and [English](app/README_EN.md) descriptions. It includes final APKs, SHA-256 values, original-application source, and the upstream baseline, GPLv3 license, and modification patch for customized Linphone.
+
 ## Firmware Contents
 
 - Official Zello with physical PTT support;
