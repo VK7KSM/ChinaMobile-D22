@@ -34,16 +34,16 @@
 - Zello 官方版及实体 PTT 对讲；
 - 基于 Linphone Android 5.3.1 定制的 SIP 音视频客户端；
 - `D22 设置` v16，支持实体方向键、前台应用管理、来电白名单及 WiFi/蓝牙直达入口；
-- D22 专用竖屏输入法，支持实体方向键、相机键确认、字母表顺序字母和常用符号输入；
+- D22 专用竖屏输入法 v8，支持实体方向键、相机键确认、字母表顺序字母和常用符号输入，并修复原生电话与短信界面的方向键导航；
 - AFWall+；
 - 原生电话、短信、IMS、VoLTE、WebView、定位、相机、图库和系统设置；
 - 实体按键、快速亮屏、电话接听/拒接/挂断和前台守护脚本；
 - 相机方向键适配、前后摄切换、拍照和录像模式切换；
 - 自动识别原生 `GC8034/GC5035` 和 `OV8858` 两种后摄方案；
 - 干净的 Big Launcher 桌面布局；
-- 首次启动自动启用开发者选项和 USB 调试。
+- 刷机首启验收期间临时启用开发者选项和 USB 调试，全部验证通过后自动恢复为默认关闭。
 
-固件已删除重复 Linphone、原厂高耗电 PTT、原厂输入法、CTS 测试组件、打印服务、NFC 应用、工程相机和部分工厂测试工具。D22 专用输入法不申请联网、录音、存储、电话或位置权限。详细清单见固件包内 `镜像构建记录.txt`。
+固件已删除重复 Linphone、原厂高耗电 PTT、原厂输入法、CTS 测试组件、打印服务、NFC 应用、工程相机、工厂测试、旧备份、DRM、日历导入、文字转语音和数据保护等无用组件。D22 专用输入法不申请联网、录音、存储、电话或位置权限。详细清单见固件包内 `镜像构建记录.txt`。
 
 ## D22 设置
 
@@ -77,13 +77,13 @@
 
 | 文件 | GitHub Release | Cloudflare R2 | SHA-256 |
 | --- | --- | --- | --- |
-| `D22-Flash-Tool-v4.4.0.exe` | [下载](https://github.com/VK7KSM/ChinaMobile-D22/releases/download/v4.4.0/D22-Flash-Tool-v4.4.0.exe) | [下载](https://cdn.elfradio.net/D22/D22-Flash-Tool-v4.4.0.exe) | `A9B470F6322C6D15319128F9E65B0F745CAD39C4446A7EAC235EC7A4DA34E3B0` |
-| `D22-universal-full-v4.4-20260901.tar.gz` | [下载](https://github.com/VK7KSM/ChinaMobile-D22/releases/download/v4.4.0/D22-universal-full-v4.4-20260901.tar.gz) | [下载](https://cdn.elfradio.net/D22/D22-universal-full-v4.4-20260901.tar.gz) | `FD6CE7D52BF18E7C10CE093A9CC1501A778238AA21DA4CF636307B5C0259E44D` |
+| `D22-Flash-Tool-v4.5.0.exe` | [下载](https://github.com/VK7KSM/ChinaMobile-D22/releases/download/v4.5.0/D22-Flash-Tool-v4.5.0.exe) | [下载](https://cdn.elfradio.net/D22/D22-Flash-Tool-v4.5.0.exe) | `88EC94F820BA309732C40794254419E62F290B8586A87042268EC89FCCE74A78` |
+| `D22-universal-full-v4.5-20260902.tar.gz` | [下载](https://github.com/VK7KSM/ChinaMobile-D22/releases/download/v4.5.0/D22-universal-full-v4.5-20260902.tar.gz) | [下载](https://cdn.elfradio.net/D22/D22-universal-full-v4.5-20260902.tar.gz) | `09D27CD494DC702C1A0CDB6EAFBDE706E14C1760780AF9ACD018FA39488495B4` |
 
 工具只要求选择一个 `.tar.gz`，不要求用户再选择 `.sha256`。它内置正式固件哈希，先校验整个压缩包，再按包内 `固件清单.tsv` 校验 18 个镜像。上表中的哈希仅供人工复核。高级用户可独立执行：
 
 ```powershell
-Get-FileHash .\D22-universal-full-v4.4-20260901.tar.gz -Algorithm SHA256
+Get-FileHash .\D22-universal-full-v4.5-20260902.tar.gz -Algorithm SHA256
 ```
 
 ## 刷机前提
@@ -99,13 +99,13 @@ Get-FileHash .\D22-universal-full-v4.4-20260901.tar.gz -Algorithm SHA256
 
 ![D22 线刷工具界面](images/d22-flash-tool.jpg)
 
-1. 启动 `D22-Flash-Tool-v4.4.0.exe`。
+1. 启动 `D22-Flash-Tool-v4.5.0.exe`。
 2. 点击“选择刷机包”，只选择官方 `.tar.gz`；也可以点击“从 GitHub 下载”。
 3. 等待压缩包和 18 个镜像全部校验通过。
 4. USB 只连接一台已经 root、开启 USB 调试的 D22。
 5. 依次点击“检测 D22”和“只读检查”。
 6. 默认保持“刷机前创建本机恢复备份”勾选。已经有同机备份时，可点击“选择已有备份”；不需要备份时也可取消勾选。
-7. 勾选清空数据确认，点击“开始刷机”。全部验证完成后才能拔线。
+7. 勾选清空数据确认，点击“开始刷机”。全部验证完成后才能拔线；验收结束约 5 秒后，USB 调试会恢复为默认关闭。
 
 “选择刷机包”和“选择已有备份”都由用户手动操作。工具启动时不会自动搜索电脑文件，也不会自动联网。
 

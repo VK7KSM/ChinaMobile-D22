@@ -1,7 +1,7 @@
 param(
     [string]$项目目录 = "C:\Dev\H13_D22",
-    [string]$固件目录名 = "firmware_D22_universal_full_v4_4_20260901",
-    [string]$输出文件名 = "D22-universal-full-v4.4-20260901.tar.gz"
+    [string]$固件目录名 = "firmware_D22_universal_full_v4_5_20260902",
+    [string]$输出文件名 = "D22-universal-full-v4.5-20260902.tar.gz"
 )
 
 $ErrorActionPreference = "Stop"
@@ -53,7 +53,7 @@ $tar参数 = @(
     "--exclude=${固件目录名}/backups",
     "--exclude=${固件目录名}/research",
     "--exclude=${固件目录名}/D22线刷工具.exe",
-    "--exclude=${固件目录名}/D22-Flash-Tool-v4.4.0.exe",
+    "--exclude=${固件目录名}/D22-Flash-Tool-v4.5.0.exe",
     "-C",
     $项目目录,
     $固件目录名

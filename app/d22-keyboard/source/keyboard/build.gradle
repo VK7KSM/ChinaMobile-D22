@@ -8,8 +8,8 @@ android {
         applicationId 'net.elfradio.d22keyboard'
         minSdk 23
         targetSdk 27
-        versionCode 4
-        versionName '1.3.0-alphabetical'
+        versionCode 8
+        versionName '1.5.0-system-app-overlay-navigation'
     }
 
     testOptions {

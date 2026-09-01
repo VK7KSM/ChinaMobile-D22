@@ -2,7 +2,7 @@
 
 [English README](README_EN.md)
 
-本目录单独发布 D22 v4.4 完整固件中的原创应用和二次开发 APK。这里的 APK 与正式固件中的文件逐字节一致，不包含 SIP 账号、密码、联系人、WiFi 配置、设备标识或其他单机数据。
+本目录单独发布 D22 v4.5 完整固件中的原创应用和二次开发 APK。这里的当前版 APK 与正式固件中的文件逐字节一致，不包含 SIP 账号、密码、联系人、WiFi 配置、设备标识或其他单机数据。旧版 APK 仅作为历史制品保留。
 
 Zello、AFWall+ 和 Big Launcher 没有修改 APK 本体，因此不列入本目录。固件中的来电守护、前台守护、实体按键守护、摄像头驱动选择和首启配置主要由系统脚本完成，也不是独立 APK。
 
@@ -11,7 +11,7 @@ Zello、AFWall+ 和 Big Launcher 没有修改 APK 本体，因此不列入本目
 | 应用 | 类型 | 包名 | 版本 | 字节数 | SHA-256 |
 | --- | --- | --- | --- | ---: | --- |
 | [D22 设置](d22-settings/) | 原创 | `net.elfradio.d22settings` | `1.7.0-d22-keyboard` | 32826 | `45946C66A224F044A59D2BFC9CB45C041B10D2425B588D49029D02D183FE43E5` |
-| [D22 键盘](d22-keyboard/) | 原创 | `net.elfradio.d22keyboard` | `1.3.0-alphabetical` | 21885 | `AB6F9FD67AFD659E8597E39FC05BF410903530A88196B9D4C9DB1DB23E1F20E4` |
+| [D22 键盘](d22-keyboard/) | 原创 | `net.elfradio.d22keyboard` | `1.5.0-system-app-overlay-navigation` | 26070 | `DDF8306AFF6B7F3493EDCA7B6C4C65707FC09DACB3CE8F7C130D570174981F20` |
 | [D22 相机方向键适配](d22-camera-dpad-overlay/) | 原厂相机资源适配 | `com.codex.d22.camera.dpad.overlay` | `1.5-stable-visible-focus` | 12998 | `0DB9EFA07B112ABF54C8A7CD23B7144307AAA39E01FF9C0A1AA07D24F48D1113` |
 | [Linphone D22](linphone-d22/) | Linphone 二次开发 | `org.linphone.debug` | `5.3.1` | 171486900 | `8C86FF5B48FFCE2C27F91B863B869918041EF021FB0B33D2D3782727034EEFCD` |
 
@@ -46,7 +46,7 @@ APK：[D22Settings-v1.7.0.apk](d22-settings/D22Settings-v1.7.0.apk)
 
 ## D22 键盘
 
-APK：[D22Keyboard-v1.3.0.apk](d22-keyboard/D22Keyboard-v1.3.0.apk)
+当前 APK：[D22Keyboard-v1.5.0.apk](d22-keyboard/D22Keyboard-v1.5.0.apk)
 
 这是项目原创的竖屏输入法，解决原厂输入法无法用实体方向键选择字符的问题：
 
@@ -54,7 +54,9 @@ APK：[D22Keyboard-v1.3.0.apk](d22-keyboard/D22Keyboard-v1.3.0.apk)
 - 支持大小写、数字、常用符号、三格宽空格和删除；
 - 方向键移动高亮，相机键或确认键输入；
 - 通过无障碍按键过滤服务接收 D22 实体键；
-- 过滤服务只在本输入法显示时接管按键，不影响 Zello、Linphone、相机或系统菜单；
+- 输入法显示时，过滤服务把实体方向键用于移动字符焦点，不影响 Zello、Linphone、相机或系统菜单；
+- 在电话 `com.android.dialer` 和短信 `com.android.mms` 前台界面中提供实体方向键焦点导航，解决原厂页面无法使用上下左右键的问题；
+- 电话和短信导航属于系统应用覆盖能力，必须由系统启用无障碍按键过滤服务，普通 `adb install` 不足以完成全部配置；
 - APK 不申请联网、录音、存储、电话或位置权限。
 
 它不是原厂输入法的修改版，输入法服务、布局和方向键逻辑均为项目原创；大写和删除键沿用了原厂输入法中的两个位图图标，说明与代码中没有把这两个图标声明为项目原创资产。源码位于 [d22-keyboard/source](d22-keyboard/source/)，项目原创代码采用仓库 MIT 许可证。
