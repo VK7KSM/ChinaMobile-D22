@@ -8,18 +8,18 @@ $ErrorActionPreference = "Stop"
 $projectRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $sourceDirectory = Join-Path $projectRoot "src"
 $outputDirectory = Join-Path $projectRoot "dist"
-$output = Join-Path $outputDirectory "D22-Flash-Tool-v3.0.0.exe"
+$output = Join-Path $outputDirectory "D22-Flash-Tool-v4.4.0.exe"
 $report = Join-Path $outputDirectory "offline-self-test.txt"
 $generated = Join-Path $outputDirectory "BuildConstants.g.cs"
-$defaultPackageRoot = Join-Path $projectRoot "..\..\firmware_D22_universal_full_v3_20260831"
-$defaultArchive = Join-Path $projectRoot "..\..\D22-universal-full-v3-20260831.tar.gz"
+$defaultPackageRoot = Join-Path $projectRoot "..\..\..\firmware_D22_universal_full_v4_4_20260901"
+$defaultArchive = Join-Path $projectRoot "..\..\..\D22-universal-full-v4.4-20260901.tar.gz"
 if (-not $PackageRoot) { $PackageRoot = $defaultPackageRoot }
 if (-not $ArchivePath) { $ArchivePath = $defaultArchive }
 if (-not (Test-Path -LiteralPath $PackageRoot -PathType Container)) {
-    throw "未找到固件目录。请使用 -PackageRoot 指定已解压的 v3 固件目录。"
+    throw "未找到固件目录。请使用 -PackageRoot 指定已解压的 v4.4 固件目录。"
 }
 if (-not (Test-Path -LiteralPath $ArchivePath -PathType Leaf)) {
-    throw "未找到固件归档。请使用 -ArchivePath 指定正式 v3 .tar.gz 文件。"
+    throw "未找到固件归档。请使用 -ArchivePath 指定正式 v4.4 .tar.gz 文件。"
 }
 $packageRoot = (Resolve-Path -LiteralPath $PackageRoot).Path
 $archive = (Resolve-Path -LiteralPath $ArchivePath).Path

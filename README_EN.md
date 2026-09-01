@@ -29,7 +29,8 @@ Official documents in Chinese:
 
 - Official Zello with physical PTT support;
 - A customized SIP audio/video client based on Linphone Android 5.3.1;
-- D22 Settings v6 with directional-key navigation;
+- D22 Settings v16 with directional-key navigation, foreground-app controls, incoming-call allowlist management, and direct Wi-Fi/Bluetooth entries;
+- A portrait D22 keyboard with directional-key navigation, Camera-key confirmation, alphabetic letter ordering, and common symbols;
 - AFWall+;
 - Stock telephony, SMS, IMS, VoLTE, WebView, location, camera, gallery, and Android Settings;
 - Hardware-key, instant-wake, call answer/reject/hang-up, and foreground-guard services;
@@ -38,7 +39,7 @@ Official documents in Chinese:
 - A clean Big Launcher home-screen layout;
 - Developer options and USB debugging enabled after first boot.
 
-Duplicate Linphone packages, the high-CPU stock PTT client, CTS test packages, printing services, NFC applications, the engineering camera, and selected factory-test tools have been removed. See `镜像构建记录.txt` inside the archive for the detailed list.
+Duplicate Linphone packages, the high-CPU stock PTT client, the stock keyboard, CTS test packages, printing services, NFC applications, the engineering camera, and selected factory-test tools have been removed. The D22 keyboard requests no network, microphone, storage, phone, or location permissions. See `镜像构建记录.txt` inside the archive for the detailed list.
 
 ## D22 Settings
 
@@ -47,7 +48,9 @@ Use Up/Down to select an item, Left/Right to change its value, and the Camera ke
 - Foreground application: **Not fixed** by default;
 - Zello background service: enabled without forcing Zello to the foreground;
 - Automatic return delay: 5, 10, or 30 seconds;
-- Direct entries for Big Launcher settings and Android system settings.
+- Direct entries for Wi-Fi, Bluetooth, Big Launcher, and Android system settings;
+- Incoming-call allowlist entry uses separate country-code and phone-number fields with a directional-key number pad;
+- First boot enables the D22 keyboard and grants AFWall+ root access using its actual application UID.
 
 ## Camera And Physical Keys
 
@@ -70,13 +73,13 @@ Download one copy of the flash tool and one copy of the full firmware. Both mirr
 
 | File | GitHub Release | Cloudflare R2 | SHA-256 |
 | --- | --- | --- | --- |
-| `D22-Flash-Tool-v3.0.0.exe` | [Download](https://github.com/VK7KSM/ChinaMobile-D22/releases/download/v3.0.0/D22-Flash-Tool-v3.0.0.exe) | [Download](https://cdn.elfradio.net/D22/D22-Flash-Tool-v3.0.0.exe) | `3CDEB54C444B6A9F4546708B2D3ADCA4DBD3C904A5042489D5B61F380CCC1142` |
-| `D22-universal-full-v3-20260831.tar.gz` | [Download](https://github.com/VK7KSM/ChinaMobile-D22/releases/download/v3.0.0/D22-universal-full-v3-20260831.tar.gz) | [Download](https://cdn.elfradio.net/D22/D22-universal-full-v3-20260831.tar.gz) | `B3DCD18C9ACA50B3035D781F6A1867A09530C66A84449A884861D45B4F6B52A9` |
+| `D22-Flash-Tool-v4.4.0.exe` | [Download](https://github.com/VK7KSM/ChinaMobile-D22/releases/download/v4.4.0/D22-Flash-Tool-v4.4.0.exe) | [Download](https://cdn.elfradio.net/D22/D22-Flash-Tool-v4.4.0.exe) | `A9B470F6322C6D15319128F9E65B0F745CAD39C4446A7EAC235EC7A4DA34E3B0` |
+| `D22-universal-full-v4.4-20260901.tar.gz` | [Download](https://github.com/VK7KSM/ChinaMobile-D22/releases/download/v4.4.0/D22-universal-full-v4.4-20260901.tar.gz) | [Download](https://cdn.elfradio.net/D22/D22-universal-full-v4.4-20260901.tar.gz) | `FD6CE7D52BF18E7C10CE093A9CC1501A778238AA21DA4CF636307B5C0259E44D` |
 
 The GUI asks the user to select only the `.tar.gz`, not a second checksum file. It verifies the approved archive hash and then all 18 images listed in `固件清单.tsv`. The hashes in the table are only for independent manual verification. Advanced users can also run:
 
 ```powershell
-Get-FileHash .\D22-universal-full-v3-20260831.tar.gz -Algorithm SHA256
+Get-FileHash .\D22-universal-full-v4.4-20260901.tar.gz -Algorithm SHA256
 ```
 
 ## Requirements
@@ -92,7 +95,7 @@ Get-FileHash .\D22-universal-full-v3-20260831.tar.gz -Algorithm SHA256
 
 ![D22 Flash Tool](images/d22-flash-tool.jpg)
 
-1. Start `D22-Flash-Tool-v3.0.0.exe`.
+1. Start `D22-Flash-Tool-v4.4.0.exe`.
 2. Click Select Firmware and choose the official `.tar.gz`, or explicitly click Download from GitHub.
 3. Wait for the archive and all 18 images to pass verification.
 4. Connect one rooted D22 with USB debugging enabled.

@@ -17,9 +17,9 @@ namespace D22FlashTool
 
     internal static class FirmwareManager
     {
-        internal const string ArchiveName = "D22-universal-full-v3-20260831.tar.gz";
-        internal const string FirmwareFolderName = "firmware_D22_universal_full_v3_20260831";
-        private const string DownloadUrl = "https://github.com/VK7KSM/ChinaMobile-D22/releases/download/v3.0.0/" + ArchiveName;
+        internal const string ArchiveName = "D22-universal-full-v4.4-20260901.tar.gz";
+        internal const string FirmwareFolderName = "firmware_D22_universal_full_v4_4_20260901";
+        private const string DownloadUrl = "https://github.com/VK7KSM/ChinaMobile-D22/releases/download/v4.4.0/" + ArchiveName;
 
         internal static async Task<FirmwareSelection> SelectArchiveAsync(
             string archivePath,
@@ -52,14 +52,14 @@ namespace D22FlashTool
                     return await ExtractAndValidateAsync(archivePath, toolRoot, existingHash, report);
                 }
                 string timestamp = DateTime.Now.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture);
-                archivePath = Path.Combine(toolRoot, "D22-universal-full-v3-20260831_" + timestamp + ".tar.gz");
+                archivePath = Path.Combine(toolRoot, "D22-universal-full-v4.4-20260901_" + timestamp + ".tar.gz");
                 report(0, "现有同名文件校验不匹配，将保留原文件并下载到新文件。");
             }
 
             string partialPath = archivePath + ".partial-" + Guid.NewGuid().ToString("N");
             using (WebClient client = new WebClient())
             {
-                client.Headers.Add(HttpRequestHeader.UserAgent, "D22-Flash-Tool/3.0");
+                client.Headers.Add(HttpRequestHeader.UserAgent, "D22-Flash-Tool/4.4");
                 client.DownloadProgressChanged += delegate(object sender, DownloadProgressChangedEventArgs eventArgs)
                 {
                     report(eventArgs.ProgressPercentage,
