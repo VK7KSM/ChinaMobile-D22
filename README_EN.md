@@ -77,13 +77,13 @@ Download one copy of the flash tool and one copy of the full firmware. Both mirr
 
 | File | GitHub Release | Cloudflare R2 | SHA-256 |
 | --- | --- | --- | --- |
-| `D22-Flash-Tool-v4.4.0.exe` | [Download](https://github.com/VK7KSM/ChinaMobile-D22/releases/download/v4.4.0/D22-Flash-Tool-v4.4.0.exe) | [Download](https://cdn.elfradio.net/D22/D22-Flash-Tool-v4.4.0.exe) | `A9B470F6322C6D15319128F9E65B0F745CAD39C4446A7EAC235EC7A4DA34E3B0` |
-| `D22-universal-full-v4.4-20260901.tar.gz` | [Download](https://github.com/VK7KSM/ChinaMobile-D22/releases/download/v4.4.0/D22-universal-full-v4.4-20260901.tar.gz) | [Download](https://cdn.elfradio.net/D22/D22-universal-full-v4.4-20260901.tar.gz) | `FD6CE7D52BF18E7C10CE093A9CC1501A778238AA21DA4CF636307B5C0259E44D` |
+| `D22_Windows_Flash_Tool_v4.6.0.zip` | [Download](https://github.com/VK7KSM/ChinaMobile-D22/releases/download/v4.6.0/D22_Windows_Flash_Tool_v4.6.0.zip) | [Download](https://cdn.elfradio.net/D22/D22_Windows_Flash_Tool_v4.6.0.zip) | `B21F3A532639C0D4B3EC3E831A48E6A6A2742BC8A721EFB8322249140FDCE4FE` |
+| `D22-universal-full-v4.5-20260902.tar.gz` | [Download](https://github.com/VK7KSM/ChinaMobile-D22/releases/download/v4.5.0/D22-universal-full-v4.5-20260902.tar.gz) | [Download](https://cdn.elfradio.net/D22/D22-universal-full-v4.5-20260902.tar.gz) | `09D27CD494DC702C1A0CDB6EAFBDE706E14C1760780AF9ACD018FA39488495B4` |
 
 The GUI asks the user to select only the `.tar.gz`, not a second checksum file. It verifies the approved archive hash and then all 18 images listed in `固件清单.tsv`. The hashes in the table are only for independent manual verification. Advanced users can also run:
 
 ```powershell
-Get-FileHash .\D22-universal-full-v4.4-20260901.tar.gz -Algorithm SHA256
+Get-FileHash .\D22-universal-full-v4.5-20260902.tar.gz -Algorithm SHA256
 ```
 
 ## Requirements
@@ -97,17 +97,19 @@ Get-FileHash .\D22-universal-full-v4.4-20260901.tar.gz -Algorithm SHA256
 
 ## Flashing With The GUI
 
-![D22 Flash Tool](images/d22-flash-tool.jpg)
+![D22 Flash Tool v4.6.0](images/d22-flash-tool-v4.6.0.png)
 
-1. Start `D22-Flash-Tool-v4.4.0.exe`.
-2. Click Select Firmware and choose the official `.tar.gz`, or explicitly click Download from GitHub.
-3. Wait for the archive and all 18 images to pass verification.
-4. Connect one rooted D22 with USB debugging enabled.
-5. Click Detect D22, then Read-only Check.
+1. Fully extract `D22_Windows_Flash_Tool_v4.6.0.zip`, then start `D22-Flash-Tool-v4.6.0.exe`. Do not run the EXE by itself outside the extracted tool directory.
+2. Connect exactly one rooted D22 with USB debugging enabled.
+3. Click Detect D22, then Read-only Check. These actions work without selecting or downloading firmware first.
+4. Click Select Firmware and choose the official `.tar.gz`, or use GitHub High-speed Download or Cloudflare High-speed Download.
+5. Wait for the archive and all 18 images to pass verification.
 6. Leave Create a per-device recovery backup before flashing selected by default. If a valid backup already exists, choose it with Select Existing Backup. The option can also be cleared to flash without creating a backup.
 7. Confirm the data wipe and click Start Flash. Disconnect only after all verification finishes.
 
-Firmware and backup selection are always explicit. The tool does not search local files or access the network at startup.
+Firmware and backup selection are always explicit. The tool does not search local files or access the network at startup. GitHub downloads use up to 8 connections and Cloudflare downloads use up to 16 connections. Both support resuming and automatically fall back to one connection when parallel downloads are unavailable.
+
+The tool discovers existing local ADB servers and reuses the port that owns the USB-connected D22. It first performs a targeted reconnect for an `offline` USB transport. Automatic server restarts are limited to idle `5037`, `5038`, and dedicated `5042` instances; ADB servers on other ports are not stopped. ADB mDNS discovery, which is unnecessary for USB flashing, is disabled.
 
 ## Backup Layout
 
