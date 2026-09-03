@@ -1,3 +1,5 @@
 **/.gradle/
 **/build/
 tools/d22-flash-tool/dist/
+tools/d22-flash-tool/dist-v*/
+tools/d22-flash-tool/obj-v*/

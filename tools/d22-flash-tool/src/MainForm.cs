@@ -16,13 +16,14 @@ namespace D22FlashTool
         private readonly string backupRoot;
         private readonly Label statusLabel;
         private readonly Panel statusMark;
-        private readonly Label packageValue;
         private readonly Label packagePathValue;
+        private readonly Label adbValue;
         private readonly Label deviceValue;
         private readonly Label buildValue;
         private readonly Label powerValue;
         private readonly Button selectPackageButton;
-        private readonly Button downloadPackageButton;
+        private readonly Button githubDownloadButton;
+        private readonly Button cloudflareDownloadButton;
         private readonly Button detectButton;
         private readonly Button preflightButton;
         private readonly Button backupButton;
@@ -39,6 +40,7 @@ namespace D22FlashTool
         private DeviceInfo device;
         private Process runningProcess;
         private bool packageBusy;
+        private bool toolReady;
         private bool preflightPassed;
         private bool writingPartitions;
         private string currentOperation;
@@ -49,38 +51,60 @@ namespace D22FlashTool
         {
             toolRoot = AppDomain.CurrentDomain.BaseDirectory;
             backupRoot = Path.Combine(toolRoot, "D22_BACKUPS");
-            Text = "中国移动“和对讲”D22 线刷工具";
-            Icon = SystemIcons.Shield;
+            Text = "中国移动“和对讲”D22 线刷与备份工具 v4.6.0";
+            Icon = LoadBrandIcon();
             StartPosition = FormStartPosition.CenterScreen;
-            MinimumSize = new Size(900, 700);
-            ClientSize = new Size(1000, 812);
+            MinimumSize = new Size(900, 760);
+            ClientSize = new Size(1000, 870);
             BackColor = Color.FromArgb(246, 248, 250);
             Font = new Font("Microsoft YaHei UI", 9F, FontStyle.Regular, GraphicsUnit.Point);
+            AutoScaleMode = AutoScaleMode.Dpi;
 
             Panel header = new Panel { Dock = DockStyle.Top, Height = 78, BackColor = Color.White };
             Controls.Add(header);
             PictureBox logo = new PictureBox
             {
-                Image = SystemIcons.Shield.ToBitmap(),
-                SizeMode = PictureBoxSizeMode.StretchImage
+                Image = LoadBrandImage(),
+                SizeMode = PictureBoxSizeMode.Zoom
             };
-            logo.SetBounds(22, 19, 38, 38);
+            logo.SetBounds(18, 13, 50, 50);
             header.Controls.Add(logo);
-            Label title = new Label
+
+            LinkLabel title = new LinkLabel
             {
-                Text = "中国移动“和对讲”D22 线刷工具",
+                Text = "中国移动“和对讲”D22 线刷与备份工具 v4.6.0",
                 Font = new Font("Microsoft YaHei UI", 15F, FontStyle.Bold),
+                ForeColor = Color.Black,
+                LinkColor = Color.FromArgb(23, 92, 211),
+                ActiveLinkColor = Color.FromArgb(180, 35, 24),
+                VisitedLinkColor = Color.FromArgb(23, 92, 211),
+                LinkBehavior = LinkBehavior.HoverUnderline,
                 AutoSize = true,
-                Location = new Point(72, 14)
+                Location = new Point(78, 14)
             };
+            int versionLinkStart = title.Text.LastIndexOf("v4.6.0", StringComparison.Ordinal);
+            title.Links.Add(versionLinkStart, "v4.6.0".Length,
+                "https://github.com/VK7KSM/ChinaMobile-D22");
+            title.LinkClicked += OpenLink;
             header.Controls.Add(title);
-            Label subtitle = new Label
+
+            LinkLabel subtitle = new LinkLabel
             {
-                Text = "手动选择固件 · USB ADB · 系统备份与恢复 · 写后校验",
+                Text = "作者：VK7KSM  电台精灵官网：https://www.elfradio.net",
                 ForeColor = Color.FromArgb(71, 84, 103),
+                LinkColor = Color.FromArgb(23, 92, 211),
+                ActiveLinkColor = Color.FromArgb(180, 35, 24),
+                VisitedLinkColor = Color.FromArgb(23, 92, 211),
+                LinkBehavior = LinkBehavior.HoverUnderline,
                 AutoSize = true,
-                Location = new Point(74, 48)
+                Location = new Point(80, 48)
             };
+            int authorLinkStart = subtitle.Text.IndexOf("VK7KSM", StringComparison.Ordinal);
+            int websiteLinkStart = subtitle.Text.IndexOf("https://www.elfradio.net", StringComparison.Ordinal);
+            subtitle.Links.Add(authorLinkStart, "VK7KSM".Length, "https://github.com/VK7KSM");
+            subtitle.Links.Add(websiteLinkStart, "https://www.elfradio.net".Length,
+                "https://www.elfradio.net");
+            subtitle.LinkClicked += OpenLink;
             header.Controls.Add(subtitle);
 
             statusMark = new Panel();
@@ -89,56 +113,71 @@ namespace D22FlashTool
             statusLabel = new Label
             {
                 Font = new Font("Microsoft YaHei UI", 10F, FontStyle.Bold),
-                Text = "第一步：请选择刷机包，或点击从 GitHub 下载。",
                 Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
             };
             statusLabel.SetBounds(42, 97, 930, 26);
             Controls.Add(statusLabel);
 
-            Panel packagePanel = CreateInfoPanel(20, 132, 960, 68);
-            Controls.Add(packagePanel);
-            AddInfoRow(packagePanel, "刷机包", 14, out packageValue);
-            AddInfoRow(packagePanel, "位置", 42, out packagePathValue);
-            packageValue.Text = "尚未选择";
-            packagePathValue.Text = "工具不会自动搜索固件";
-
-            selectPackageButton = CreateButton("选择刷机包", SystemIcons.Application.ToBitmap(), 20, 212, 150);
+            selectPackageButton = CreateButton("选择刷机包", "\uE8E5", Color.FromArgb(23, 92, 211), 20, 132, 150);
             selectPackageButton.Click += async delegate { await SelectPackageAsync(); };
             Controls.Add(selectPackageButton);
-            downloadPackageButton = CreateButton("从 GitHub 下载", SystemIcons.Information.ToBitmap(), 182, 212, 178);
-            downloadPackageButton.Click += async delegate { await DownloadPackageAsync(); };
-            Controls.Add(downloadPackageButton);
+            githubDownloadButton = CreateButton("GitHub高速下载", "\uE896", Color.FromArgb(23, 92, 211), 182, 132, 178);
+            githubDownloadButton.Click += async delegate { await DownloadPackageAsync(FirmwareDownloadSource.GitHub); };
+            Controls.Add(githubDownloadButton);
+            cloudflareDownloadButton = CreateButton("Cloudflare高速下载", "\uE896", Color.FromArgb(210, 87, 24), 372, 132, 202);
+            cloudflareDownloadButton.Click += async delegate { await DownloadPackageAsync(FirmwareDownloadSource.Cloudflare); };
+            Controls.Add(cloudflareDownloadButton);
 
-            Panel devicePanel = CreateInfoPanel(20, 260, 960, 76);
+            Label packagePathName = new Label { Text = "刷机包位置", TextAlign = ContentAlignment.MiddleLeft };
+            packagePathName.SetBounds(20, 178, 84, 24);
+            Controls.Add(packagePathName);
+            packagePathValue = new Label
+            {
+                Text = "如未下载，请点击上方下载按钮",
+                ForeColor = Color.FromArgb(71, 84, 103),
+                AutoEllipsis = true,
+                TextAlign = ContentAlignment.MiddleLeft,
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
+            };
+            packagePathValue.SetBounds(112, 178, 868, 24);
+            Controls.Add(packagePathValue);
+
+            Panel adbPanel = CreateInfoPanel(20, 212, 960, 48);
+            Controls.Add(adbPanel);
+            AddInfoRow(adbPanel, "USB ADB", 26, out adbValue);
+            adbValue.Text = "未检测；连接一台 D22 并开启 USB 调试后即可检测，无需刷机包";
+
+            Panel devicePanel = CreateInfoPanel(20, 272, 960, 76);
             Controls.Add(devicePanel);
             AddInfoRow(devicePanel, "设备", 14, out deviceValue);
-            AddInfoRow(devicePanel, "版本", 38, out buildValue);
+            AddInfoRow(devicePanel, "构建", 38, out buildValue);
             AddInfoRow(devicePanel, "电源", 62, out powerValue);
 
-            detectButton = CreateButton("检测 D22", SystemIcons.Information.ToBitmap(), 20, 348, 104);
+            detectButton = CreateButton("检测D22", "\uE721", Color.FromArgb(23, 92, 211), 20, 360, 122);
             detectButton.Click += async delegate { await DetectAsync(); };
             Controls.Add(detectButton);
-            preflightButton = CreateButton("只读检查", SystemIcons.Shield.ToBitmap(), 134, 348, 104);
-            preflightButton.Click += delegate { StartPreflight(); };
+            preflightButton = CreateButton("只读检查", "\uE73E", Color.FromArgb(0, 112, 122), 152, 360, 126);
+            preflightButton.Click += async delegate { await StartPreflightAsync(); };
             Controls.Add(preflightButton);
-            backupButton = CreateButton("备份系统", SystemIcons.Application.ToBitmap(), 248, 348, 112);
-            backupButton.Click += delegate { StartBackup(); };
-            Controls.Add(backupButton);
-            selectBackupButton = CreateButton("选择已有备份", SystemIcons.Application.ToBitmap(), 370, 348, 136);
-            selectBackupButton.Click += delegate { ChooseExistingBackup(); };
-            Controls.Add(selectBackupButton);
-            restoreButton = CreateButton("恢复备份", SystemIcons.Application.ToBitmap(), 516, 348, 112);
-            restoreButton.Click += delegate { ChooseAndStartRestore(); };
-            Controls.Add(restoreButton);
-            flashButton = CreateButton("开始刷机", SystemIcons.Warning.ToBitmap(), 638, 348, 112);
-            flashButton.BackColor = Color.FromArgb(180, 35, 24);
-            flashButton.ForeColor = Color.White;
-            flashButton.FlatAppearance.BorderColor = Color.FromArgb(180, 35, 24);
+            flashButton = CreateButton("开始刷机", "\uE768", Color.FromArgb(2, 122, 72), 288, 360, 132);
+            flashButton.BackColor = Color.FromArgb(228, 245, 233);
+            flashButton.ForeColor = Color.FromArgb(0, 92, 54);
+            flashButton.FlatAppearance.BorderColor = Color.FromArgb(2, 122, 72);
             flashButton.Click += delegate { StartFlash(); };
             Controls.Add(flashButton);
-            openBackupsButton = CreateButton("打开备份目录", SystemIcons.Application.ToBitmap(), 760, 348, 150);
+            openBackupsButton = CreateButton("打开备份目录", "\uE8B7", Color.FromArgb(158, 92, 0), 430, 360, 156);
             openBackupsButton.Click += delegate { OpenBackups(); };
             Controls.Add(openBackupsButton);
+
+            backupButton = CreateButton("备份系统", "\uE74E", Color.FromArgb(23, 92, 211), 20, 406, 132);
+            backupButton.Click += delegate { StartBackup(); };
+            Controls.Add(backupButton);
+            selectBackupButton = CreateButton("选择已有备份", "\uE8B7", Color.FromArgb(158, 92, 0), 162, 406, 160);
+            selectBackupButton.Click += delegate { ChooseExistingBackup(); };
+            Controls.Add(selectBackupButton);
+            restoreButton = CreateButton("恢复备份", "\uE777", Color.FromArgb(180, 35, 24), 332, 406, 132);
+            restoreButton.Click += delegate { ChooseAndStartRestore(); };
+            Controls.Add(restoreButton);
 
             selectedBackupValue = new Label
             {
@@ -147,7 +186,7 @@ namespace D22FlashTool
                 AutoEllipsis = true,
                 Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
             };
-            selectedBackupValue.SetBounds(22, 390, 930, 22);
+            selectedBackupValue.SetBounds(22, 450, 930, 22);
             Controls.Add(selectedBackupValue);
 
             backupCheck = new CheckBox
@@ -156,7 +195,7 @@ namespace D22FlashTool
                 Checked = true,
                 Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
             };
-            backupCheck.SetBounds(22, 414, 930, 26);
+            backupCheck.SetBounds(22, 474, 930, 26);
             backupCheck.CheckedChanged += delegate
             {
                 if (backupCheck.Checked && selectedBackupPath != null)
@@ -173,7 +212,7 @@ namespace D22FlashTool
                 Text = "我已确认：刷机会清空这台 D22 的账号、应用数据、通信录、短信、Wi-Fi 和 SIP 配置",
                 Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
             };
-            eraseCheck.SetBounds(22, 442, 930, 28);
+            eraseCheck.SetBounds(22, 502, 930, 28);
             eraseCheck.CheckedChanged += delegate { UpdateControls(); };
             Controls.Add(eraseCheck);
 
@@ -184,7 +223,7 @@ namespace D22FlashTool
                 Maximum = 100,
                 Style = ProgressBarStyle.Continuous
             };
-            progress.SetBounds(22, 478, 956, 18);
+            progress.SetBounds(22, 538, 956, 18);
             Controls.Add(progress);
 
             Label logTitle = new Label
@@ -192,7 +231,7 @@ namespace D22FlashTool
                 Text = "运行日志",
                 Font = new Font("Microsoft YaHei UI", 10F, FontStyle.Bold),
                 AutoSize = true,
-                Location = new Point(20, 508)
+                Location = new Point(20, 568)
             };
             Controls.Add(logTitle);
             log = new TextBox
@@ -205,22 +244,65 @@ namespace D22FlashTool
                 Font = new Font("Consolas", 9F),
                 Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right
             };
-            log.SetBounds(20, 534, 960, 236);
+            log.SetBounds(20, 594, 960, 238);
             Controls.Add(log);
+
             Label footer = new Label
             {
                 Text = "写入阶段请勿拔线、断电、关闭窗口或让电脑休眠。系统备份不包含 userdata。",
                 ForeColor = Color.FromArgb(180, 35, 24),
                 AutoSize = true,
-                Location = new Point(22, 786),
+                Location = new Point(22, 848),
                 Anchor = AnchorStyles.Bottom | AnchorStyles.Left
             };
             Controls.Add(footer);
 
             FormClosing += OnFormClosing;
-            SetStatus("第一步：请选择刷机包，或点击从 GitHub 下载。", Color.FromArgb(102, 112, 133));
             ResetDevice();
+            try
+            {
+                using (StringWriter writer = new StringWriter(CultureInfo.InvariantCulture))
+                {
+                    PackageValidator.ValidateToolRoot(toolRoot, writer);
+                }
+                toolReady = true;
+                SetStatus("可先用 USB 检测并只读检查 D22，也可先选择或下载刷机包。",
+                    Color.FromArgb(102, 112, 133));
+            }
+            catch (Exception exception)
+            {
+                toolReady = false;
+                SetStatus(exception.Message, Color.FromArgb(180, 35, 24));
+                AppendLog("工具包不完整：" + exception.Message);
+            }
             UpdateControls();
+        }
+
+        private static Image LoadBrandImage()
+        {
+            using (Stream stream = typeof(MainForm).Assembly.GetManifestResourceStream("D22FlashTool.Logo.png"))
+            {
+                if (stream == null) { throw new InvalidOperationException("工具内置 Logo 缺失"); }
+                using (Image image = Image.FromStream(stream)) { return new Bitmap(image); }
+            }
+        }
+
+        private static Icon LoadBrandIcon()
+        {
+            using (Stream stream = typeof(MainForm).Assembly.GetManifestResourceStream("D22FlashTool.AppIcon.ico"))
+            {
+                if (stream == null) { throw new InvalidOperationException("工具内置图标缺失"); }
+                using (Icon icon = new Icon(stream)) { return (Icon)icon.Clone(); }
+            }
+        }
+
+        private void OpenLink(object sender, LinkLabelLinkClickedEventArgs eventArgs)
+        {
+            try { Process.Start((string)eventArgs.Link.LinkData); }
+            catch (Exception exception)
+            {
+                MessageBox.Show(exception.Message, "无法打开链接", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         }
 
         private Panel CreateInfoPanel(int x, int y, int width, int height)
@@ -238,21 +320,44 @@ namespace D22FlashTool
         private void AddInfoRow(Panel parent, string name, int y, out Label value)
         {
             Label key = new Label { Text = name, ForeColor = Color.FromArgb(71, 84, 103) };
-            key.SetBounds(14, y - 10, 58, 21);
+            key.SetBounds(14, y - 10, 64, 21);
             parent.Controls.Add(key);
-            value = new Label { Text = "-", Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right, AutoEllipsis = true };
-            value.SetBounds(78, y - 10, parent.Width - 94, 21);
+            value = new Label
+            {
+                Text = "-",
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+                AutoEllipsis = true
+            };
+            value.SetBounds(84, y - 10, parent.Width - 100, 21);
             parent.Controls.Add(value);
         }
 
-        private Button CreateButton(string text, Image image, int x, int y, int width)
+        private static Image CreateGlyphIcon(string glyph, Color color)
+        {
+            Bitmap image = new Bitmap(18, 18);
+            using (Graphics graphics = Graphics.FromImage(image))
+            using (Font glyphFont = new Font("Segoe MDL2 Assets", 11F, FontStyle.Regular, GraphicsUnit.Point))
+            {
+                graphics.Clear(Color.Transparent);
+                TextRenderer.DrawText(graphics, glyph, glyphFont,
+                    new Rectangle(0, 0, image.Width, image.Height), color,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter |
+                    TextFormatFlags.NoPadding | TextFormatFlags.NoClipping);
+            }
+            return image;
+        }
+
+        private Button CreateButton(string text, string glyph, Color iconColor, int x, int y, int width)
         {
             Button button = new Button
             {
                 Text = text,
-                Image = new Bitmap(image, new Size(16, 16)),
+                Image = CreateGlyphIcon(glyph, iconColor),
+                Font = new Font("Microsoft YaHei UI", 11F, FontStyle.Bold, GraphicsUnit.Point),
                 TextImageRelation = TextImageRelation.ImageBeforeText,
-                ImageAlign = ContentAlignment.MiddleLeft,
+                ImageAlign = ContentAlignment.MiddleCenter,
+                TextAlign = ContentAlignment.MiddleCenter,
+                Padding = new Padding(0),
                 FlatStyle = FlatStyle.Flat,
                 BackColor = Color.White
             };
@@ -263,7 +368,7 @@ namespace D22FlashTool
 
         private async Task SelectPackageAsync()
         {
-            if (IsBusy()) { return; }
+            if (IsBusy() || !toolReady) { return; }
             using (OpenFileDialog dialog = new OpenFileDialog())
             {
                 dialog.Title = "选择 D22 官方刷机包";
@@ -271,37 +376,43 @@ namespace D22FlashTool
                 dialog.Multiselect = false;
                 dialog.CheckFileExists = true;
                 if (dialog.ShowDialog(this) != DialogResult.OK) { return; }
-                await LoadFirmwareAsync(delegate { return FirmwareManager.SelectArchiveAsync(dialog.FileName, toolRoot, ReportPackageProgress); });
+                await LoadFirmwareAsync(delegate
+                {
+                    return FirmwareManager.SelectArchiveAsync(dialog.FileName, toolRoot, ReportPackageProgress);
+                });
             }
         }
 
-        private async Task DownloadPackageAsync()
+        private async Task DownloadPackageAsync(FirmwareDownloadSource source)
         {
-            if (IsBusy()) { return; }
-            await LoadFirmwareAsync(delegate { return FirmwareManager.DownloadAsync(toolRoot, ReportPackageProgress); });
+            if (IsBusy() || !toolReady) { return; }
+            await LoadFirmwareAsync(delegate
+            {
+                return FirmwareManager.DownloadAsync(toolRoot, source, ReportPackageProgress);
+            });
         }
 
         private async Task LoadFirmwareAsync(Func<Task<FirmwareSelection>> loader)
         {
             packageBusy = true;
             firmware = null;
-            ResetDevice();
             progress.Value = 0;
             lastPackageLogPercent = -10;
             UpdateControls();
             try
             {
                 firmware = await loader();
-                packageValue.Text = Path.GetFileName(firmware.ArchivePath) + " · SHA-256 " + firmware.Sha256.Substring(0, 16) + "…";
                 packagePathValue.Text = firmware.ArchivePath;
-                AppendLog("刷机包已由用户明确选择并通过双重校验：" + firmware.ArchivePath);
-                SetStatus("刷机包已就绪。下一步：点击“检测 D22”。", Color.FromArgb(2, 122, 72));
+                AppendLog("刷机包已通过长度、SHA-256 和包内 18 个镜像校验：" + firmware.ArchivePath);
+                SetStatus(preflightPassed
+                    ? "刷机包和设备只读检查均已通过。确认清空数据后即可开始刷机。"
+                    : "刷机包已就绪。可继续检测 D22 并执行只读检查。",
+                    Color.FromArgb(2, 122, 72));
                 progress.Value = 100;
             }
             catch (Exception exception)
             {
-                packageValue.Text = "加载失败";
-                packagePathValue.Text = "-";
+                packagePathValue.Text = "加载失败";
                 SetStatus(exception.Message, Color.FromArgb(180, 35, 24));
                 AppendLog("刷机包加载失败：" + exception.Message);
             }
@@ -328,23 +439,42 @@ namespace D22FlashTool
             }
         }
 
+        private void ReportAdbRecovery(string text)
+        {
+            if (InvokeRequired)
+            {
+                BeginInvoke((MethodInvoker)delegate { ReportAdbRecovery(text); });
+                return;
+            }
+            AppendLog(text);
+            adbValue.Text = text;
+        }
+
         private async Task DetectAsync()
         {
-            if (firmware == null || IsBusy()) { return; }
-            ResetDevice();
+            if (IsBusy() || !toolReady) { return; }
+            string expectedSerial = device == null ? null : device.Serial;
+            preflightPassed = false;
+            eraseCheck.Checked = false;
             packageBusy = true;
+            progress.Value = 0;
             UpdateControls();
-            SetStatus("正在检测唯一一台 USB D22。", Color.FromArgb(23, 92, 211));
-            AppendLog("开始检测 USB ADB 设备。");
+            SetStatus("正在查找 USB D22，并自动修复可安全处理的旧 ADB 占用。", Color.FromArgb(23, 92, 211));
+            AppendLog("开始扫描本机 ADB 服务端口和 USB D22。");
             try
             {
-                device = await Task.Run(delegate { return DeviceDetector.Detect(firmware.PackageRoot); });
-                deviceValue.Text = device.Model + " · USB 序列号 " + MaskSerial(device.Serial) + " · ADB 端口 " + device.AdbPort;
+                device = await Task.Run(delegate
+                {
+                    return DeviceDetector.Detect(toolRoot, expectedSerial, ReportAdbRecovery);
+                });
+                adbValue.Text = "已连接 · USB 序列号 " + MaskSerial(device.Serial) +
+                    " · ADB 端口 " + device.AdbPort;
+                deviceValue.Text = device.Model + " · " + (device.IsRoot ? "root ADB" : "非 root ADB");
                 buildValue.Text = device.Build;
-                powerValue.Text = device.Battery + (device.IsRoot ? " · root ADB" : " · 非 root ADB");
-                if (!device.IsRoot) { throw new InvalidOperationException("设备已连接，但 adb shell 不是 root，不能操作系统分区。"); }
-                SetStatus("USB D22 已识别。下一步：点击“只读检查”。", Color.FromArgb(2, 122, 72));
-                AppendLog("设备识别完成：" + device.Model + "，ADB 端口 " + device.AdbPort + "。");
+                powerValue.Text = device.Battery;
+                if (!device.IsRoot) { throw new InvalidOperationException("设备已连接，但 adb shell 不是 root"); }
+                SetStatus("USB D22 已识别。无需刷机包即可点击“只读检查”。", Color.FromArgb(2, 122, 72));
+                AppendLog("设备识别完成：ADB 端口 " + device.AdbPort + "，构建 " + device.Build + "。");
             }
             catch (Exception exception)
             {
@@ -359,16 +489,47 @@ namespace D22FlashTool
             }
         }
 
-        private void StartPreflight()
+        private async Task StartPreflightAsync()
         {
-            if (device == null || firmware == null || IsBusy()) { return; }
+            if (device == null || IsBusy() || !toolReady) { return; }
+            string expectedSerial = device.Serial;
             preflightPassed = false;
             eraseCheck.Checked = false;
+            packageBusy = true;
             progress.Value = 0;
-            currentOperation = "只读检查";
-            SetStatus("正在校验固件、设备型号和低层分区。", Color.FromArgb(23, 92, 211));
-            AppendLog("启动只读准入检查。");
-            StartPowerShell(Path.Combine(firmware.PackageRoot, "flash_d22_full.ps1"), CommonArguments() + " -PreflightOnly");
+            lastPackageLogPercent = -10;
+            UpdateControls();
+            SetStatus("正在执行不依赖固件包的设备只读检查。", Color.FromArgb(23, 92, 211));
+            AppendLog("启动设备只读检查；不会写分区、修改设置或重启设备。");
+            try
+            {
+                device = await Task.Run(delegate
+                {
+                    return DeviceDetector.Detect(toolRoot, expectedSerial, ReportAdbRecovery);
+                });
+                await Task.Run(delegate
+                {
+                    DeviceDetector.RunReadOnlyPreflight(toolRoot, device, ReportPackageProgress);
+                });
+                preflightPassed = true;
+                progress.Value = 100;
+                SetStatus(firmware == null
+                    ? "设备只读检查通过。选择或下载刷机包后即可继续。"
+                    : "设备只读检查和刷机包校验均已通过。确认清空数据后即可刷机。",
+                    Color.FromArgb(2, 122, 72));
+                AppendLog("设备只读检查通过；本次检查不依赖本地刷机包。");
+            }
+            catch (Exception exception)
+            {
+                preflightPassed = false;
+                SetStatus("只读检查未通过：" + exception.Message, Color.FromArgb(180, 35, 24));
+                AppendLog("只读检查失败：" + exception.Message);
+            }
+            finally
+            {
+                packageBusy = false;
+                UpdateControls();
+            }
         }
 
         private void StartBackup()
@@ -387,23 +548,25 @@ namespace D22FlashTool
             if (IsBusy()) { return; }
             using (FolderBrowserDialog dialog = new FolderBrowserDialog())
             {
-                dialog.Description = "选择包含backup-status.txt、backup-manifest.tsv、images和rescue-card的D22本机备份";
+                dialog.Description = "选择包含 backup-status.txt、backup-manifest.tsv、images 和 rescue-card 的 D22 本机备份";
                 dialog.SelectedPath = Directory.Exists(backupRoot) ? backupRoot : toolRoot;
                 if (dialog.ShowDialog(this) != DialogResult.OK) { return; }
                 string root = dialog.SelectedPath;
                 string[] required = new string[]
                 {
                     "backup-status.txt", "backup-info.txt", "backup-manifest.tsv",
-                    Path.Combine("images", "boot.img"), Path.Combine("images", "vendor.img"), Path.Combine("images", "system.img"),
-                    Path.Combine("private", "recovery-patched.img"),
-                    Path.Combine("rescue-card", "D22_RESCUE_MANIFEST.txt"), Path.Combine("rescue-card", "D22_RESCUE_TEST.zip"),
-                    Path.Combine("rescue-card", "D22_RESCUE_UPDATE.zip"), Path.Combine("rescue-card", "SHA256SUMS.txt")
+                    Path.Combine("images", "boot.img"), Path.Combine("images", "vendor.img"),
+                    Path.Combine("images", "system.img"), Path.Combine("private", "recovery-patched.img"),
+                    Path.Combine("rescue-card", "D22_RESCUE_MANIFEST.txt"),
+                    Path.Combine("rescue-card", "D22_RESCUE_TEST.zip"),
+                    Path.Combine("rescue-card", "D22_RESCUE_UPDATE.zip"),
+                    Path.Combine("rescue-card", "SHA256SUMS.txt")
                 };
                 foreach (string relative in required)
                 {
                     if (!File.Exists(Path.Combine(root, relative)))
                     {
-                        MessageBox.Show("所选目录不是完整的D22本机备份，缺少：" + relative,
+                        MessageBox.Show("所选目录不是完整的 D22 本机备份，缺少：" + relative,
                             "备份不完整", MessageBoxButtons.OK, MessageBoxIcon.Error);
                         return;
                     }
@@ -421,13 +584,14 @@ namespace D22FlashTool
             if (device == null || firmware == null || IsBusy()) { return; }
             using (FolderBrowserDialog dialog = new FolderBrowserDialog())
             {
-                dialog.Description = "选择包含backup-manifest.tsv和images目录的D22本机备份";
+                dialog.Description = "选择包含 backup-manifest.tsv 和 images 目录的 D22 本机备份";
                 dialog.SelectedPath = Directory.Exists(backupRoot) ? backupRoot : toolRoot;
                 if (dialog.ShowDialog(this) != DialogResult.OK) { return; }
                 DialogResult answer = MessageBox.Show(
-                    "恢复前会先制作当前系统的保险备份，然后写入所选boot/system/vendor，并清空userdata。\r\n\r\n" +
+                    "恢复前会先制作当前系统的保险备份，然后写入所选 boot/system/vendor，并清空 userdata。\r\n\r\n" +
                     "备份目录：" + dialog.SelectedPath + "\r\n\r\n确认开始恢复吗？",
-                    "确认恢复系统备份", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
+                    "确认恢复系统备份", MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+                    MessageBoxDefaultButton.Button2);
                 if (answer != DialogResult.Yes) { return; }
                 StartRestore(dialog.SelectedPath);
             }
@@ -449,15 +613,16 @@ namespace D22FlashTool
         {
             if (device == null || firmware == null || !preflightPassed || !eraseCheck.Checked || IsBusy()) { return; }
             string backupMode = backupCheck.Checked
-                ? "将先创建新的本机恢复备份和TF卡恢复目录。"
+                ? "将先创建新的本机恢复备份和 TF 卡恢复目录。"
                 : (selectedBackupPath != null
                     ? "将复用已选择的本机备份，后端会核对设备绑定和全部哈希。"
                     : "你已取消备份，本次刷机不会创建可供救援的本机恢复目录。");
             DialogResult answer = MessageBox.Show(
                 "目标设备：" + device.Model + " / " + MaskSerial(device.Serial) + "\r\n\r\n" +
-                backupMode + "\r\n刷机将覆盖系统并清空userdata。\r\n" +
+                backupMode + "\r\n刷机将覆盖系统并清空 userdata。\r\n" +
                 "确认使用 USB 对这台设备开始刷机吗？",
-                "确认开始刷机", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
+                "确认开始刷机", MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+                MessageBoxDefaultButton.Button2);
             if (answer != DialogResult.Yes) { return; }
             progress.Value = 0;
             writingPartitions = false;
@@ -494,7 +659,8 @@ namespace D22FlashTool
                 return;
             }
             ProcessStartInfo start = new ProcessStartInfo();
-            start.FileName = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "WindowsPowerShell", "v1.0", "powershell.exe");
+            start.FileName = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System),
+                "WindowsPowerShell", "v1.0", "powershell.exe");
             if (!File.Exists(start.FileName)) { start.FileName = "powershell.exe"; }
             start.Arguments = "-NoProfile -ExecutionPolicy Bypass -File " + DeviceDetector.Quote(script) + " " + arguments;
             start.WorkingDirectory = firmware.PackageRoot;
@@ -505,8 +671,14 @@ namespace D22FlashTool
             start.StandardOutputEncoding = Encoding.UTF8;
             start.StandardErrorEncoding = Encoding.UTF8;
             runningProcess = new Process { StartInfo = start, EnableRaisingEvents = true };
-            runningProcess.OutputDataReceived += delegate(object sender, DataReceivedEventArgs eventArgs) { ReceiveLine(eventArgs.Data); };
-            runningProcess.ErrorDataReceived += delegate(object sender, DataReceivedEventArgs eventArgs) { ReceiveLine(eventArgs.Data); };
+            runningProcess.OutputDataReceived += delegate(object sender, DataReceivedEventArgs eventArgs)
+            {
+                ReceiveLine(eventArgs.Data);
+            };
+            runningProcess.ErrorDataReceived += delegate(object sender, DataReceivedEventArgs eventArgs)
+            {
+                ReceiveLine(eventArgs.Data);
+            };
             runningProcess.Exited += delegate(object sender, EventArgs eventArgs)
             {
                 Process completedProcess = (Process)sender;
@@ -548,7 +720,6 @@ namespace D22FlashTool
                         writingPartitions = true;
                     }
                 }
-                if (line.Contains("只读准入检查通过")) { preflightPassed = true; }
                 if (line.StartsWith("D22_BACKUP_COMPLETE:", StringComparison.Ordinal))
                 {
                     selectedBackupPath = line.Substring("D22_BACKUP_COMPLETE:".Length).Trim();
@@ -563,34 +734,24 @@ namespace D22FlashTool
             string completedOperation = currentOperation;
             if (runningProcess != null) { runningProcess.Dispose(); runningProcess = null; }
             writingPartitions = false;
-            if (exitCode == 0 && completedOperation == "只读检查" && preflightPassed)
-            {
-                progress.Value = 100;
-                SetStatus("只读准入检查通过，可以备份、恢复或开始刷机。", Color.FromArgb(2, 122, 72));
-                AppendLog("只读准入检查通过。");
-            }
-            else if (exitCode == 0)
+            if (exitCode == 0)
             {
                 progress.Value = 100;
                 SetStatus(completedOperation + "已完成。", Color.FromArgb(2, 122, 72));
                 AppendLog(completedOperation + "成功完成。备份目录：" + backupRoot);
                 if (completedOperation == "完整刷机" || completedOperation == "恢复备份")
                 {
-                    preflightPassed = false;
-                    eraseCheck.Checked = false;
-                    device = null;
-                    deviceValue.Text = "操作完成后请重新检测";
-                    buildValue.Text = "-";
-                    powerValue.Text = "-";
+                    ResetDevice();
                 }
             }
             else
             {
-                SetStatus(completedOperation + "失败，请保留窗口和日志，不要盲目重试。", Color.FromArgb(180, 35, 24));
+                SetStatus(completedOperation + "失败，请保留窗口和日志，不要盲目重试。",
+                    Color.FromArgb(180, 35, 24));
                 AppendLog(completedOperation + "退出码：" + exitCode);
                 if ((completedOperation == "完整刷机" || completedOperation == "恢复备份") && progress.Value >= 65)
                 {
-                    MessageBox.Show("失败发生在分区写入阶段或之后。请勿断电，先根据日志和D22_BACKUPS目录判断恢复路径。",
+                    MessageBox.Show("失败发生在分区写入阶段或之后。请勿断电，先根据日志和 D22_BACKUPS 目录判断恢复路径。",
                         "操作未完成", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
             }
@@ -601,7 +762,10 @@ namespace D22FlashTool
         {
             Directory.CreateDirectory(backupRoot);
             try { Process.Start("explorer.exe", DeviceDetector.Quote(backupRoot)); }
-            catch (Exception exception) { MessageBox.Show(exception.Message, "无法打开备份目录", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+            catch (Exception exception)
+            {
+                MessageBox.Show(exception.Message, "无法打开备份目录", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         }
 
         private void ResetDevice()
@@ -609,6 +773,7 @@ namespace D22FlashTool
             device = null;
             preflightPassed = false;
             eraseCheck.Checked = false;
+            adbValue.Text = "未检测；连接一台 D22 并开启 USB 调试后即可检测，无需刷机包";
             deviceValue.Text = "未检测";
             buildValue.Text = "-";
             powerValue.Text = "-";
@@ -617,20 +782,25 @@ namespace D22FlashTool
         private void UpdateControls()
         {
             bool busy = IsBusy();
-            selectPackageButton.Enabled = !busy;
-            downloadPackageButton.Enabled = !busy;
-            detectButton.Enabled = !busy && firmware != null;
-            preflightButton.Enabled = !busy && device != null;
-            backupButton.Enabled = !busy && device != null;
+            selectPackageButton.Enabled = !busy && toolReady;
+            githubDownloadButton.Enabled = !busy && toolReady;
+            cloudflareDownloadButton.Enabled = !busy && toolReady;
+            detectButton.Enabled = !busy && toolReady;
+            preflightButton.Enabled = !busy && toolReady && device != null;
+            backupButton.Enabled = !busy && firmware != null && device != null;
             selectBackupButton.Enabled = !busy;
-            restoreButton.Enabled = !busy && device != null;
+            restoreButton.Enabled = !busy && firmware != null && device != null;
             openBackupsButton.Enabled = !busy;
-            eraseCheck.Enabled = !busy && preflightPassed;
             backupCheck.Enabled = !busy;
-            flashButton.Enabled = !busy && device != null && preflightPassed && eraseCheck.Checked;
+            eraseCheck.Enabled = !busy && firmware != null && device != null && preflightPassed;
+            flashButton.Enabled = !busy && firmware != null && device != null &&
+                preflightPassed && eraseCheck.Checked;
         }
 
-        private bool IsBusy() { return packageBusy || (runningProcess != null && !runningProcess.HasExited); }
+        private bool IsBusy()
+        {
+            return packageBusy || (runningProcess != null && !runningProcess.HasExited);
+        }
 
         private void SetStatus(string text, Color color)
         {
@@ -641,7 +811,8 @@ namespace D22FlashTool
 
         private void AppendLog(string line)
         {
-            log.AppendText(DateTime.Now.ToString("HH:mm:ss", CultureInfo.InvariantCulture) + "  " + line + Environment.NewLine);
+            log.AppendText(DateTime.Now.ToString("HH:mm:ss", CultureInfo.InvariantCulture) +
+                "  " + line + Environment.NewLine);
         }
 
         private static string MaskSerial(string serial)
@@ -655,7 +826,8 @@ namespace D22FlashTool
             if (!IsBusy()) { return; }
             eventArgs.Cancel = true;
             MessageBox.Show(
-                writingPartitions ? "正在写入或校验分区，禁止关闭窗口。" : "当前操作尚未结束，请等待完成。",
+                writingPartitions ? "正在写入或校验分区，禁止关闭窗口。" :
+                    "当前校验、下载、检查或传输尚未结束，请等待完成。",
                 "操作进行中", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
     }

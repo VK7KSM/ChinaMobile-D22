@@ -1,9 +1,11 @@
 using System;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
-using System.Net;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace D22FlashTool
@@ -13,13 +15,36 @@ namespace D22FlashTool
         public string ArchivePath;
         public string PackageRoot;
         public string Sha256;
+        public long Bytes;
+    }
+
+    internal enum FirmwareDownloadSource
+    {
+        GitHub,
+        Cloudflare
+    }
+
+    internal sealed class Aria2Progress
+    {
+        public int Percent;
+        public string Downloaded;
+        public string Total;
+        public string Connections;
+        public string Speed;
+        public string Eta;
     }
 
     internal static class FirmwareManager
     {
         internal const string ArchiveName = "D22-universal-full-v4.5-20260902.tar.gz";
         internal const string FirmwareFolderName = "firmware_D22_universal_full_v4_5_20260902";
-        private const string DownloadUrl = "https://github.com/VK7KSM/ChinaMobile-D22/releases/download/v4.5.0/" + ArchiveName;
+        private const string GitHubDownloadUrl =
+            "https://github.com/VK7KSM/ChinaMobile-D22/releases/download/v4.5.0/" + ArchiveName;
+        private const string CloudflareDownloadUrl =
+            "https://cdn.elfradio.net/D22/" + ArchiveName;
+        private static readonly Regex Aria2ProgressPattern = new Regex(
+            @"\[#\w+\s+(?<downloaded>\S+)/(?<total>\S+)\((?<percent>\d+)%\)\s+CN:(?<connections>\d+)\s+DL:(?<speed>\S+?)(?:/s)?(?:\s+ETA:(?<eta>[^\]]+))?\]",
+            RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
         internal static async Task<FirmwareSelection> SelectArchiveAsync(
             string archivePath,
@@ -27,7 +52,14 @@ namespace D22FlashTool
             Action<int, string> report)
         {
             if (!File.Exists(archivePath)) { throw new FileNotFoundException("刷机包不存在", archivePath); }
-            report(0, "正在校验所选刷机包。");
+            FileInfo item = new FileInfo(archivePath);
+            if (item.Length != BuildConstants.OfficialArchiveBytes)
+            {
+                throw new InvalidDataException(
+                    "所选文件长度不匹配，不是本工具批准的 D22 刷机包。\r\n" +
+                    "实际字节数：" + item.Length.ToString(CultureInfo.InvariantCulture));
+            }
+            report(0, "正在校验所选 D22 刷机包。");
             string actualHash = await Task.Run(delegate { return ComputeSha256(archivePath, report); });
             if (!actualHash.Equals(BuildConstants.OfficialArchiveSha256, StringComparison.OrdinalIgnoreCase))
             {
@@ -38,50 +70,222 @@ namespace D22FlashTool
             return await ExtractAndValidateAsync(archivePath, toolRoot, actualHash, report);
         }
 
-        internal static async Task<FirmwareSelection> DownloadAsync(string toolRoot, Action<int, string> report)
+        internal static async Task<FirmwareSelection> DownloadAsync(
+            string toolRoot,
+            FirmwareDownloadSource source,
+            Action<int, string> report)
         {
-            ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072;
+            string aria2Path = Path.Combine(toolRoot, "tools", "aria2c.exe");
+            if (!File.Exists(aria2Path))
+            {
+                throw new FileNotFoundException("工具包缺少高速下载组件 aria2c.exe", aria2Path);
+            }
+
             string archivePath = Path.Combine(toolRoot, ArchiveName);
             if (File.Exists(archivePath))
             {
-                report(0, "同目录已有同名文件，正在核对是否可直接使用。");
-                string existingHash = await Task.Run(delegate { return ComputeSha256(archivePath, report); });
-                if (existingHash.Equals(BuildConstants.OfficialArchiveSha256, StringComparison.OrdinalIgnoreCase))
-                {
-                    report(100, "同目录刷机包校验通过，无需重复下载。");
-                    return await ExtractAndValidateAsync(archivePath, toolRoot, existingHash, report);
-                }
-                string timestamp = DateTime.Now.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture);
-                archivePath = Path.Combine(toolRoot, "D22-universal-full-v4.5-20260902_" + timestamp + ".tar.gz");
-                report(0, "现有同名文件校验不匹配，将保留原文件并下载到新文件。");
-            }
-
-            string partialPath = archivePath + ".partial-" + Guid.NewGuid().ToString("N");
-            using (WebClient client = new WebClient())
-            {
-                client.Headers.Add(HttpRequestHeader.UserAgent, "D22-Flash-Tool/4.4");
-                client.DownloadProgressChanged += delegate(object sender, DownloadProgressChangedEventArgs eventArgs)
-                {
-                    report(eventArgs.ProgressPercentage,
-                        "正在下载固件：" + FormatBytes(eventArgs.BytesReceived) + " / " + FormatBytes(eventArgs.TotalBytesToReceive));
-                };
+                report(0, "同目录已有同名刷机包，正在核对是否可直接使用。");
                 try
                 {
-                    await client.DownloadFileTaskAsync(new Uri(DownloadUrl), partialPath);
-                    string downloadedHash = await Task.Run(delegate { return ComputeSha256(partialPath, report); });
-                    if (!downloadedHash.Equals(BuildConstants.OfficialArchiveSha256, StringComparison.OrdinalIgnoreCase))
-                    {
-                        throw new InvalidDataException("下载完成，但刷机包 SHA-256 不匹配");
-                    }
-                    File.Move(partialPath, archivePath);
+                    return await SelectArchiveAsync(archivePath, toolRoot, report);
                 }
-                catch
+                catch (InvalidDataException)
                 {
-                    PreserveFailedDownload(partialPath);
-                    throw;
+                    string timestamp = DateTime.Now.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture);
+                    string preserved = Path.Combine(toolRoot,
+                        "D22-universal-full-v4.5-20260902_校验失败_" + timestamp + ".tar.gz");
+                    File.Move(archivePath, preserved);
+                    report(0, "现有同名文件校验不匹配，已保留原文件并重新下载。");
                 }
             }
-            return await ExtractAndValidateAsync(archivePath, toolRoot, BuildConstants.OfficialArchiveSha256, report);
+
+            string partialPath = archivePath + ".高速下载中";
+            string sourceName = source == FirmwareDownloadSource.GitHub ? "GitHub" : "Cloudflare";
+            string sourceUrl = source == FirmwareDownloadSource.GitHub ? GitHubDownloadUrl : CloudflareDownloadUrl;
+            int connections = source == FirmwareDownloadSource.GitHub ? 8 : 16;
+            report(0, "准备从" + sourceName + "高速下载，最多" + connections + "个并发连接；支持断点续传。");
+            try
+            {
+                await Task.Run(delegate
+                {
+                    Exception multiConnectionFailure = null;
+                    try
+                    {
+                        RunAria2Download(aria2Path, partialPath, sourceUrl, sourceName, connections, report);
+                    }
+                    catch (Exception exception)
+                    {
+                        multiConnectionFailure = exception;
+                    }
+
+                    if (multiConnectionFailure != null)
+                    {
+                        report(0, sourceName + "多连接下载失败；已保留断点，正在自动切换为单连接兼容模式。");
+                        try
+                        {
+                            RunAria2Download(aria2Path, partialPath, sourceUrl, sourceName, 1, report);
+                        }
+                        catch (Exception singleConnectionFailure)
+                        {
+                            throw new IOException(
+                                sourceName + "的多连接和单连接兼容模式均失败。\r\n" +
+                                "多连接错误：" + multiConnectionFailure.Message + "\r\n" +
+                                "单连接错误：" + singleConnectionFailure.Message,
+                                singleConnectionFailure);
+                        }
+                    }
+                });
+
+                FirmwareSelection selection = await SelectArchiveAsync(partialPath, toolRoot, report);
+                File.Move(partialPath, archivePath);
+                selection.ArchivePath = archivePath;
+                return selection;
+            }
+            catch
+            {
+                report(0, "下载未完成；已保留临时文件和断点记录，再次选择任一高速下载源可继续。");
+                throw;
+            }
+        }
+
+        private static void RunAria2Download(
+            string aria2Path,
+            string partialPath,
+            string sourceUrl,
+            string sourceName,
+            int connections,
+            Action<int, string> report)
+        {
+            string directory = Path.GetDirectoryName(partialPath);
+            string outputName = Path.GetFileName(partialPath);
+            string arguments =
+                "--no-conf=true --allow-overwrite=true --auto-file-renaming=false --continue=true " +
+                "--file-allocation=none --enable-color=false --check-certificate=true " +
+                "--max-connection-per-server=" + connections.ToString(CultureInfo.InvariantCulture) + " " +
+                "--split=" + connections.ToString(CultureInfo.InvariantCulture) + " " +
+                "--min-split-size=1M --max-tries=10 --retry-wait=3 --connect-timeout=20 --timeout=30 " +
+                "--summary-interval=1 --console-log-level=notice --download-result=hide " +
+                "--stop-with-process=" + Process.GetCurrentProcess().Id.ToString(CultureInfo.InvariantCulture) + " " +
+                "--user-agent=" + QuoteArgument("D22-Flash-Tool/4.6.0") + " " +
+                "--dir=" + QuoteArgument(directory) + " --out=" + QuoteArgument(outputName) + " " +
+                QuoteArgument(sourceUrl);
+
+            ProcessStartInfo start = new ProcessStartInfo
+            {
+                FileName = aria2Path,
+                Arguments = arguments,
+                WorkingDirectory = directory,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                StandardOutputEncoding = Encoding.UTF8,
+                StandardErrorEncoding = Encoding.UTF8
+            };
+
+            StringBuilder diagnostics = new StringBuilder();
+            object diagnosticsLock = new object();
+            using (Process process = new Process())
+            using (ManualResetEvent stdoutClosed = new ManualResetEvent(false))
+            using (ManualResetEvent stderrClosed = new ManualResetEvent(false))
+            {
+                process.StartInfo = start;
+                DataReceivedEventHandler receive = delegate(object sender, DataReceivedEventArgs eventArgs)
+                {
+                    if (eventArgs.Data == null) { return; }
+                    lock (diagnosticsLock)
+                    {
+                        diagnostics.AppendLine(eventArgs.Data);
+                        if (diagnostics.Length > 16000) { diagnostics.Remove(0, diagnostics.Length - 12000); }
+                    }
+                    Aria2Progress progress;
+                    if (TryParseAria2Progress(eventArgs.Data, out progress))
+                    {
+                        string speed = progress.Speed.EndsWith("/s", StringComparison.OrdinalIgnoreCase)
+                            ? progress.Speed : progress.Speed + "/s";
+                        string message = sourceName + "高速下载：" + progress.Downloaded + " / " + progress.Total +
+                            "（" + progress.Percent.ToString(CultureInfo.InvariantCulture) + "%），" +
+                            progress.Connections + "个连接，" + speed;
+                        if (!String.IsNullOrWhiteSpace(progress.Eta)) { message += "，预计剩余" + progress.Eta; }
+                        report(progress.Percent, message);
+                    }
+                };
+                process.OutputDataReceived += receive;
+                process.ErrorDataReceived += receive;
+                process.OutputDataReceived += delegate(object sender, DataReceivedEventArgs eventArgs)
+                {
+                    if (eventArgs.Data == null) { stdoutClosed.Set(); }
+                };
+                process.ErrorDataReceived += delegate(object sender, DataReceivedEventArgs eventArgs)
+                {
+                    if (eventArgs.Data == null) { stderrClosed.Set(); }
+                };
+
+                process.Start();
+                process.BeginOutputReadLine();
+                process.BeginErrorReadLine();
+                process.WaitForExit();
+                if (!stdoutClosed.WaitOne(5000) || !stderrClosed.WaitOne(5000))
+                {
+                    throw new IOException("高速下载组件退出后未能完整读取状态输出");
+                }
+                if (process.ExitCode != 0)
+                {
+                    string detail;
+                    lock (diagnosticsLock) { detail = diagnostics.ToString().Trim(); }
+                    throw new IOException(sourceName + "高速下载失败，aria2 退出码" +
+                        process.ExitCode.ToString(CultureInfo.InvariantCulture) +
+                        (String.IsNullOrWhiteSpace(detail) ? String.Empty : "。\r\n" + detail));
+                }
+            }
+
+            if (!File.Exists(partialPath)) { throw new IOException("高速下载完成后没有找到临时刷机包"); }
+        }
+
+        internal static bool TryParseAria2Progress(string line, out Aria2Progress progress)
+        {
+            progress = null;
+            if (String.IsNullOrWhiteSpace(line)) { return false; }
+            Match match = Aria2ProgressPattern.Match(line);
+            if (!match.Success) { return false; }
+            int percent;
+            if (!Int32.TryParse(match.Groups["percent"].Value, NumberStyles.None,
+                CultureInfo.InvariantCulture, out percent)) { return false; }
+            progress = new Aria2Progress
+            {
+                Percent = percent,
+                Downloaded = match.Groups["downloaded"].Value,
+                Total = match.Groups["total"].Value,
+                Connections = match.Groups["connections"].Value,
+                Speed = match.Groups["speed"].Value,
+                Eta = match.Groups["eta"].Success ? match.Groups["eta"].Value : String.Empty
+            };
+            return true;
+        }
+
+        internal static void RunProgressParserTests(TextWriter output)
+        {
+            string[] lines = new string[]
+            {
+                "[#73909a 528KiB/4.6MiB(10%) CN:5 DL:266KiB ETA:16s]",
+                "[#abcdef 1.00GiB/1.17GiB(85%) CN:16 DL:12.5MiB ETA:13s]",
+                "[#123456 4.5MiB/4.6MiB(96%) CN:2 DL:512KiB]"
+            };
+            int[] expected = new int[] { 10, 85, 96 };
+            string[] expectedConnections = new string[] { "5", "16", "2" };
+            string[] expectedSpeeds = new string[] { "266KiB", "12.5MiB", "512KiB" };
+            for (int index = 0; index < lines.Length; ++index)
+            {
+                Aria2Progress progress;
+                if (!TryParseAria2Progress(lines[index], out progress) ||
+                    progress.Percent != expected[index] ||
+                    progress.Connections != expectedConnections[index] ||
+                    progress.Speed != expectedSpeeds[index])
+                {
+                    throw new InvalidDataException("aria2 进度解析测试失败：" + lines[index]);
+                }
+            }
+            output.WriteLine("ARIA2 PROGRESS PARSER TEST PASS");
         }
 
         private static async Task<FirmwareSelection> ExtractAndValidateAsync(
@@ -127,7 +331,13 @@ namespace D22FlashTool
             });
             if (!validationLog.Contains("SELFTEST PASS")) { throw new InvalidDataException("包内镜像校验未完成"); }
             report(100, "刷机包和 18 个分区镜像全部校验通过。");
-            return new FirmwareSelection { ArchivePath = archivePath, PackageRoot = packageRoot, Sha256 = hash };
+            return new FirmwareSelection
+            {
+                ArchivePath = archivePath,
+                PackageRoot = packageRoot,
+                Sha256 = hash,
+                Bytes = new FileInfo(archivePath).Length
+            };
         }
 
         private static string ComputeSha256(string path, Action<int, string> report)
@@ -156,24 +366,9 @@ namespace D22FlashTool
             }
         }
 
-        private static void PreserveFailedDownload(string partialPath)
+        private static string QuoteArgument(string value)
         {
-            if (!File.Exists(partialPath)) { return; }
-            try { File.Move(partialPath, partialPath + ".download-failed"); } catch { }
-        }
-
-        private static string FormatBytes(long bytes)
-        {
-            if (bytes < 0) { return "未知"; }
-            if (bytes >= 1024L * 1024L * 1024L)
-            {
-                return (bytes / (1024d * 1024d * 1024d)).ToString("0.00", CultureInfo.InvariantCulture) + " GB";
-            }
-            if (bytes >= 1024L * 1024L)
-            {
-                return (bytes / (1024d * 1024d)).ToString("0.0", CultureInfo.InvariantCulture) + " MB";
-            }
-            return (bytes / 1024d).ToString("0", CultureInfo.InvariantCulture) + " KB";
+            return "\"" + value.Replace("\"", "\\\"") + "\"";
         }
     }
 }

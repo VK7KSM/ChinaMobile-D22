@@ -77,7 +77,7 @@
 
 | 文件 | GitHub Release | Cloudflare R2 | SHA-256 |
 | --- | --- | --- | --- |
-| `D22-Flash-Tool-v4.5.0.exe` | [下载](https://github.com/VK7KSM/ChinaMobile-D22/releases/download/v4.5.0/D22-Flash-Tool-v4.5.0.exe) | [下载](https://cdn.elfradio.net/D22/D22-Flash-Tool-v4.5.0.exe) | `88EC94F820BA309732C40794254419E62F290B8586A87042268EC89FCCE74A78` |
+| `D22_Windows_Flash_Tool_v4.6.0.zip` | [下载](https://github.com/VK7KSM/ChinaMobile-D22/releases/download/v4.6.0/D22_Windows_Flash_Tool_v4.6.0.zip) | [下载](https://cdn.elfradio.net/D22/D22_Windows_Flash_Tool_v4.6.0.zip) | `B21F3A532639C0D4B3EC3E831A48E6A6A2742BC8A721EFB8322249140FDCE4FE` |
 | `D22-universal-full-v4.5-20260902.tar.gz` | [下载](https://github.com/VK7KSM/ChinaMobile-D22/releases/download/v4.5.0/D22-universal-full-v4.5-20260902.tar.gz) | [下载](https://cdn.elfradio.net/D22/D22-universal-full-v4.5-20260902.tar.gz) | `09D27CD494DC702C1A0CDB6EAFBDE706E14C1760780AF9ACD018FA39488495B4` |
 
 工具只要求选择一个 `.tar.gz`，不要求用户再选择 `.sha256`。它内置正式固件哈希，先校验整个压缩包，再按包内 `固件清单.tsv` 校验 18 个镜像。上表中的哈希仅供人工复核。高级用户可独立执行：
@@ -97,17 +97,19 @@ Get-FileHash .\D22-universal-full-v4.5-20260902.tar.gz -Algorithm SHA256
 
 ## 图形工具刷机
 
-![D22 线刷工具界面](images/d22-flash-tool.jpg)
+![D22 线刷工具 v4.6.0 界面](images/d22-flash-tool-v4.6.0.png)
 
-1. 启动 `D22-Flash-Tool-v4.5.0.exe`。
-2. 点击“选择刷机包”，只选择官方 `.tar.gz`；也可以点击“从 GitHub 下载”。
-3. 等待压缩包和 18 个镜像全部校验通过。
-4. USB 只连接一台已经 root、开启 USB 调试的 D22。
-5. 依次点击“检测 D22”和“只读检查”。
+1. 完整解压 `D22_Windows_Flash_Tool_v4.6.0.zip`，启动其中的 `D22-Flash-Tool-v4.6.0.exe`；不能只取出 EXE 单独运行。
+2. USB 只连接一台已经 root、开启 USB 调试的 D22。
+3. 依次点击“检测D22”和“只读检查”。这两步不需要预先选择或下载固件。
+4. 点击“选择刷机包”，只选择官方 `.tar.gz`；也可以点击“GitHub高速下载”或“Cloudflare高速下载”。
+5. 等待压缩包和 18 个镜像全部校验通过。
 6. 默认保持“刷机前创建本机恢复备份”勾选。已经有同机备份时，可点击“选择已有备份”；不需要备份时也可取消勾选。
 7. 勾选清空数据确认，点击“开始刷机”。全部验证完成后才能拔线；验收结束约 5 秒后，USB 调试会恢复为默认关闭。
 
-“选择刷机包”和“选择已有备份”都由用户手动操作。工具启动时不会自动搜索电脑文件，也不会自动联网。
+“选择刷机包”和“选择已有备份”都由用户手动操作。工具启动时不会自动搜索电脑文件，也不会自动联网。GitHub 下载最多使用 8 个连接，Cloudflare 下载最多使用 16 个连接；两者均支持断点续传，并在多连接不可用时自动回退为单连接。
+
+工具会寻找本机现有 ADB 服务并沿用实际持有 USB D22 的端口。`offline` USB 传输优先定向重连；自动重启只限没有在线设备的 `5037`、`5038` 和工具专用 `5042`，不会关闭其它端口上的 ADB 服务。USB 线刷不需要的 ADB mDNS 网络发现默认关闭。
 
 ## 备份目录
 
